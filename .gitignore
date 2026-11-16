@@ -1,0 +1,72 @@
+# Dependencies
+node_modules/
+
+# Expo / React Native
+.expo/
+.expo-shared/
+dist/
+web-build/
+expo-env.d.ts
+
+# Generated native projects (recreated by `npx expo prebuild`; config lives in app.config.ts)
+/ios
+/android
+
+# Native build artifacts
+*.apk
+*.aab
+*.ipa
+*.app
+build/
+.gradle/
+Pods/
+DerivedData/
+*.xcuserstate
+
+# Signing keys and credentials (NEVER commit)
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+credentials.json
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+supabase/.env
+supabase/functions/.env
+
+# Supabase local dev
+supabase/.branches/
+supabase/.temp/
+supabase/seed-private.sql
+
+# Metro / bundler
+.metro-health-check*
+*.tsbuildinfo
+
+# Logs and temp
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+*.log
+.cache/
+tmp/
+
+# Testing
+coverage/
+
+# OS and editors
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# AI coding agent files (Aider, etc.)
+.aider*
+.agent-scratch/
