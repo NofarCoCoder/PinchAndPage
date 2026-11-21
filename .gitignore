@@ -70,3 +70,7 @@ coverage/
 # AI coding agent files (Aider, etc.)
 .aider*
 .agent-scratch/
+
+# e2e web test output
+dist-e2e/
+e2e/screenshots/

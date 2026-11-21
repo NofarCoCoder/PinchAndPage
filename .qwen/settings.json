@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx *)",
+      "Bash(mkdir *)",
+      "Bash(cp *)",
+      "Bash(rm *)",
+      "Bash(npm *)",
+      "Bash(cat)",
+      "Bash(/sign-in.tsx)",
+      "Bash(/sign-up.tsx)"
+    ]
+  },
+  "$version": 4,
+  "memory": {
+    "enableManagedAutoMemory": true
+  }
+}

@@ -1,0 +1,30 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css";
+@import "nativewind/theme";
+
+/*
+ * "Decorated Book" tokens for Tailwind classes (bg-paper, text-ink, border-accent, ...).
+ * These mirror src/theme/index.ts, which StyleSheet code uses. A unit test
+ * (src/theme/__tests__/tokens.test.ts) fails if the two drift apart.
+ */
+@layer theme {
+  @theme {
+    --color-paper: #FDFBE7;
+    --color-ink: #1C1917;
+    --color-accent: #991B1B;
+    --color-border: #D6D3D1;
+    --color-muted: #78716C;
+    --color-success: #15803d;
+    --color-error: #DC2626;
+    --color-button-primary: #7F1D1D;
+    --color-button-secondary: #E7DACA;
+    --color-surface: #F5F5F5;
+    --color-notice: #FEF3C7;
+    --color-notice-border: #F59E0B;
+    --color-notice-ink: #92400E;
+
+    --font-heading: "Fraunces";
+    --font-body: "SourceSans3";
+  }
+}

@@ -1,0 +1,290 @@
+import { supabase } from '@/lib/supabase';
+import { Profile } from '@/shared/types';
+import { Session, User } from '@supabase/supabase-js';
+import * as WebBrowser from 'expo-web-browser';
+import * as Linking from 'expo-linking';
+import { Platform } from 'react-native';
+
+WebBrowser.maybeCompleteAuthSession();
+
+export interface AuthCredentials {
+  email: string;
+  password: string;
+}
+
+export interface SignUpCredentials extends AuthCredentials {
+  username?: string;
+  fullName?: string;
+}
+
+export type OAuthProvider = 'google';
+
+export interface AuthResponse {
+  user: User | null;
+  session: Session | null;
+  error: Error | null;
+}
+
+const supabaseHost = (process.env.EXPO_PUBLIC_SUPABASE_URL || '')
+  .replace(/^https?:\/\//, '')
+  .replace(/\/.*$/, '');
+
+function connectionError(): Error {
+  return new Error(
+    `Can't reach Supabase${supabaseHost ? ` at ${supabaseHost}` : ''}. ` +
+      'Check EXPO_PUBLIC_SUPABASE_URL in .env and make sure the project is active.'
+  );
+}
+
+function toAuthError(error: unknown, fallback: string): Error {
+  if (error instanceof Error) {
+    if (
+      error.name === 'AuthRetryableFetchError' ||
+      /network request failed|failed to fetch|fetch failed|load failed|networkerror/i.test(error.message)
+    ) {
+      return connectionError();
+    }
+    return error;
+  }
+  return new Error(fallback);
+}
+
+function parseOAuthRedirect(url: string): URLSearchParams {
+  const hashIndex = url.indexOf('#');
+  const queryIndex = url.indexOf('?');
+  const start = hashIndex !== -1 ? hashIndex : queryIndex;
+  return new URLSearchParams(start === -1 ? '' : url.substring(start + 1));
+}
+
+export function mapDbProfile(data: Record<string, any>): Profile {
+  return {
+    id: data.id,
+    username: data.username || 'Reader',
+    profilePicture: data.profile_picture || undefined,
+    createdAt: data.updated_at ? new Date(data.updated_at) : new Date(),
+  };
+}
+
+export const authService = {
+  /**
+   * Signs in with email and password.
+   */
+  async signIn({ email, password }: AuthCredentials): Promise<AuthResponse> {
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+      if (error) {
+        return { user: null, session: null, error: toAuthError(error, 'Unable to sign in') };
+      }
+
+      return { user: data.user, session: data.session, error: null };
+    } catch (err) {
+      return {
+        user: null,
+        session: null,
+        error: toAuthError(err, 'An unexpected error occurred during sign in'),
+      };
+    }
+  },
+
+  /**
+   * Registers a new account with email and password.
+   */
+  async signUp({ email, password, username, fullName }: SignUpCredentials): Promise<AuthResponse> {
+    try {
+      const trimmedEmail = email.trim();
+      const derivedUsername = username?.trim() || fullName?.trim() || trimmedEmail.split('@')[0];
+
+      const { data, error } = await supabase.auth.signUp({
+        email: trimmedEmail,
+        password,
+        options: {
+          data: {
+            username: derivedUsername,
+            full_name: fullName?.trim() || derivedUsername,
+          },
+        },
+      });
+
+      if (error) {
+        return { user: null, session: null, error: toAuthError(error, 'Unable to create your account') };
+      }
+
+      if (data.user) {
+        try {
+          await supabase.from('profiles').upsert({
+            id: data.user.id,
+            username: derivedUsername,
+            updated_at: new Date().toISOString(),
+          }, { onConflict: 'id' });
+        } catch {
+          // Handled by trigger
+        }
+      }
+
+      return { user: data.user, session: data.session, error: null };
+    } catch (err) {
+      return {
+        user: null,
+        session: null,
+        error: toAuthError(err, 'An unexpected error occurred during sign up'),
+      };
+    }
+  },
+
+  /**
+   * Social OAuth login (Google).
+   */
+  async signInWithOAuth(provider: OAuthProvider): Promise<AuthResponse> {
+    const fail = (error: Error): AuthResponse => ({ user: null, session: null, error });
+    const redirectUrl = Linking.createURL('/');
+
+    try {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: redirectUrl,
+          skipBrowserRedirect: Platform.OS !== 'web',
+        },
+      });
+
+      if (error) {
+        return fail(toAuthError(error, `Failed to sign in with ${provider}`));
+      }
+
+      if (Platform.OS === 'web') {
+        // supabase-js redirected the browser and will pick up the returned
+        // tokens itself (detectSessionInUrl) once we land back on the app.
+        return { user: null, session: null, error: null };
+      }
+
+      if (!data?.url) {
+        return fail(
+          new Error(
+            `Supabase returned no ${provider} authorization URL. Enable the ${provider} provider in Supabase → Authentication → Providers.`
+          )
+        );
+      }
+
+      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
+      if (result.type !== 'success' || !result.url) {
+        // User dismissed the browser sheet.
+        return { user: null, session: null, error: null };
+      }
+
+      const params = parseOAuthRedirect(result.url);
+      const providerError = params.get('error_description') || params.get('error');
+      if (providerError) {
+        return fail(new Error(providerError));
+      }
+
+      const accessToken = params.get('access_token');
+      const refreshToken = params.get('refresh_token');
+      if (!accessToken || !refreshToken) {
+        return fail(
+          new Error(
+            `Sign-in finished without a session. Add ${redirectUrl} to Supabase → Authentication → URL Configuration → Redirect URLs.`
+          )
+        );
+      }
+
+      const { data: sessionData, error: sessionError } = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
+
+      if (sessionError) {
+        return fail(toAuthError(sessionError, `Failed to sign in with ${provider}`));
+      }
+
+      return { user: sessionData.user, session: sessionData.session, error: null };
+    } catch (err) {
+      return fail(toAuthError(err, `Failed to sign in with ${provider}`));
+    }
+  },
+
+  /**
+   * Signs out the current user session.
+   */
+  async signOut(): Promise<{ error: Error | null }> {
+    try {
+      const { error } = await supabase.auth.signOut();
+      return { error: error ? toAuthError(error, 'Unable to sign out') : null };
+    } catch (err) {
+      return {
+        error: toAuthError(err, 'An unexpected error occurred during sign out'),
+      };
+    }
+  },
+
+  /**
+   * Fetches the current session.
+   */
+  async getSession(): Promise<Session | null> {
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      return data.session;
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * Fetches the profile associated with the user ID.
+   */
+  async getProfile(userId: string): Promise<Profile | null> {
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle();
+
+      if (error) {
+        console.warn('Error fetching profile:', error.message);
+        return null;
+      }
+
+      if (!data) return null;
+      return mapDbProfile(data);
+    } catch (err) {
+      console.warn('Error getting profile:', err);
+      return null;
+    }
+  },
+
+  /**
+   * Updates profile fields for the authenticated user.
+   */
+  async updateProfile(userId: string, updates: Partial<Profile>): Promise<{ profile: Profile | null; error: Error | null }> {
+    try {
+      const dbUpdates: Record<string, any> = {
+        updated_at: new Date().toISOString(),
+      };
+      if (updates.username !== undefined) dbUpdates.username = updates.username;
+      if (updates.profilePicture !== undefined) dbUpdates.profile_picture = updates.profilePicture;
+
+      const { data, error } = await supabase
+        .from('profiles')
+        .update(dbUpdates)
+        .eq('id', userId)
+        .select()
+        .single();
+
+      if (error) {
+        return { profile: null, error };
+      }
+
+      return { profile: mapDbProfile(data), error: null };
+    } catch (err) {
+      return {
+        profile: null,
+        error: err instanceof Error ? err : new Error('Failed to update profile'),
+      };
+    }
+  },
+};
