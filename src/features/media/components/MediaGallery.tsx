@@ -1,21 +1,13 @@
 import React, { useState } from 'react';
-import {
-  ActivityIndicator,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
-import { Colors, Typography } from '@/theme';
+import { Colors, Typography, themedStyles } from '@/theme';
 import { isVideoUrl } from '../constants';
 import { useMediaUrl } from '../hooks/useMediaUrl';
 import { MediaImage } from './MediaImage';
+import { useTranslation } from 'react-i18next';
 
 export interface MediaGalleryProps {
   urls?: string[];
@@ -24,16 +16,17 @@ export interface MediaGalleryProps {
 
 function VideoPlayer({ url }: { url: string }) {
   const { uri, error } = useMediaUrl(url);
+  const { t } = useTranslation();
 
   if (!uri) {
     return (
       <View style={[styles.videoView, styles.videoPending]}>
         {error ? (
           <Text variant="bodySmall" style={styles.videoLabel}>
-            This video could not be loaded. Check your connection.
+            {t('media.videoFailed')}
           </Text>
         ) : (
-          <ActivityIndicator color={Colors.paper} />
+          <ActivityIndicator color={Colors.ivory} />
         )}
       </View>
     );
@@ -59,6 +52,7 @@ function VideoPlayerView({ uri }: { uri: string }) {
 }
 
 export function MediaGallery({ urls, height = 220 }: MediaGalleryProps) {
+  const { t } = useTranslation();
   const [activeVideo, setActiveVideo] = useState<string | null>(null);
   const { width } = useWindowDimensions();
 
@@ -86,11 +80,11 @@ export function MediaGallery({ urls, height = 220 }: MediaGalleryProps) {
                 onPress={() => setActiveVideo(url)}
                 style={[styles.tile, styles.videoTile, { width: tileWidth }]}
                 accessibilityRole="button"
-                accessibilityLabel="Play video"
+                accessibilityLabel={t('media.playVideo')}
               >
                 <Text style={styles.playGlyph}>▶</Text>
                 <Text variant="caption" style={styles.videoLabel}>
-                  Play video
+                  {t('media.playVideo')}
                 </Text>
               </Pressable>
             );
@@ -102,7 +96,7 @@ export function MediaGallery({ urls, height = 220 }: MediaGalleryProps) {
                 url={url}
                 style={styles.image}
                 contentFit="cover"
-                accessibilityLabel={`Recipe photo ${index + 1}`}
+                accessibilityLabel={t('media.recipePhoto', { number: index + 1 })}
               />
             </View>
           );
@@ -111,7 +105,7 @@ export function MediaGallery({ urls, height = 220 }: MediaGalleryProps) {
 
       {items.length > 1 ? (
         <Text variant="caption" style={styles.hint}>
-          Swipe to see all {items.length} attachments
+          {t('media.swipe', { count: items.length })}
         </Text>
       ) : null}
 
@@ -125,7 +119,7 @@ export function MediaGallery({ urls, height = 220 }: MediaGalleryProps) {
           <View style={styles.modalCard}>
             {activeVideo ? <VideoPlayer url={activeVideo} /> : null}
             <Button
-              label="Close video"
+              label={t('media.closeVideo')}
               variant="outline"
               onPress={() => setActiveVideo(null)}
               style={styles.closeButton}
@@ -137,7 +131,7 @@ export function MediaGallery({ urls, height = 220 }: MediaGalleryProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((Colors) => ({
   container: {
     marginBottom: Typography.spacing.lg,
   },
@@ -159,16 +153,16 @@ const styles = StyleSheet.create({
   videoTile: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.ink,
-    borderColor: Colors.ink,
+    backgroundColor: Colors.night,
+    borderColor: Colors.night,
   },
   playGlyph: {
-    color: Colors.paper,
+    color: Colors.ivory,
     fontSize: 34,
     marginBottom: 4,
   },
   videoLabel: {
-    color: Colors.paper,
+    color: Colors.ivory,
     fontWeight: '600',
   },
   hint: {
@@ -205,4 +199,4 @@ const styles = StyleSheet.create({
     marginTop: Typography.spacing.md,
     borderColor: Colors.paper,
   },
-});
+}));

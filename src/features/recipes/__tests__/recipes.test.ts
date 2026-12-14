@@ -71,3 +71,17 @@ describe('RecipeFormSchema', () => {
     expect(RecipeFormSchema.safeParse({ ...valid, title: 'x'.repeat(101) }).success).toBe(false);
   });
 });
+
+describe('safeSourceUrl', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { safeSourceUrl } = require('../services/recipeService');
+  it('keeps normal web addresses', () => {
+    expect(safeSourceUrl(' https://example.com/shakshuka ')).toBe('https://example.com/shakshuka');
+  });
+  it('drops anything that is not a web address, or is far too long', () => {
+    expect(safeSourceUrl('javascript:alert(1)')).toBeNull();
+    expect(safeSourceUrl('data:text/html,hi')).toBeNull();
+    expect(safeSourceUrl(`https://example.com/${'a'.repeat(3000)}`)).toBeNull();
+    expect(safeSourceUrl('')).toBeNull();
+  });
+});

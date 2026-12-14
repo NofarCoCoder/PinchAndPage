@@ -1,26 +1,48 @@
 import "../global.css";
-import React, { useEffect } from "react";
-import { Stack, useRouter, useSegments } from "expo-router";
+import React, { useEffect, useState } from "react";
+import { Stack, usePathname, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Platform, View } from "react-native";
 import { Text } from "@/components/ui/Text";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { ShareIntentProvider } from "expo-share-intent";
 import { AuthProvider, useAuth } from "@/features/auth";
 import { ShareIntentHandler } from "@/features/import";
-import { Colors, useAppFonts } from "@/theme";
+import { PhotoReminderHost } from "@/features/cooking";
+import { startLockScreenTimers } from "@/features/cooking/timers/lockScreen";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import {
+  Colors,
+  getActiveFont,
+  getActivePalette,
+  getActiveScheme,
+  setActiveFont,
+  setActivePalette,
+  setActiveCustomColor,
+  getActiveCustomColor,
+  setActiveScheme,
+  themedStyles,
+  useAppFonts,
+} from "@/theme";
+import { initLook, isLookReady, useLook } from "@/theme/look";
+import { rememberAfterSignIn, takeAfterSignIn } from "@/features/auth/pendingRedirect";
+import { initAppearance, isAppearanceReady, useResolvedScheme } from "@/theme/appearance";
+import { StatusBar } from "expo-status-bar";
 import {
   QUERY_CACHE_MAX_AGE,
   queryClient,
   queryPersister,
 } from "@/lib/queryClient";
 import { isSupabaseConfigured, supabaseConfigError } from "@/lib/supabase";
+import { initLanguage, useLayoutDirection } from "@/i18n";
+import { useTranslation } from "react-i18next";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootNavigator() {
   const { session, isLoading, isInitialized } = useAuth();
   const segments = useSegments();
+  const pathname = usePathname();
   const router = useRouter();
 
   useEffect(() => {
@@ -29,11 +51,17 @@ function RootNavigator() {
     const inAuthGroup = (segments as string[])[0] === "(auth)";
 
     if (!session && !inAuthGroup) {
+      // A shared link opened while signed out: come back to it after signing in.
+      rememberAfterSignIn(pathname);
       router.replace("/sign-in" as any);
     } else if (session && inAuthGroup) {
-      router.replace("/" as any);
+      router.replace((takeAfterSignIn() ?? "/") as any);
     }
-  }, [session, isLoading, segments, router]);
+  }, [session, isLoading, segments, pathname, router]);
+
+  useEffect(() => {
+    startLockScreenTimers();
+  }, []);
 
   if (!isInitialized) {
     return (
@@ -46,6 +74,7 @@ function RootNavigator() {
   return (
     <>
       <ShareIntentHandler />
+      {session ? <PhotoReminderHost /> : null}
       <Stack
         screenOptions={{
           headerShown: false,
@@ -57,22 +86,61 @@ function RootNavigator() {
         <Stack.Screen name="books/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="recipes/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="cook/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="read/[id]" options={{ headerShown: false, animation: "fade" }} />
         <Stack.Screen name="import" options={{ headerShown: false }} />
+        <Stack.Screen name="share/[token]" options={{ headerShown: false }} />
       </Stack>
     </>
   );
 }
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useAppFonts();
+  const [fontsLoaded, fontError] = useAppFonts(useLook().font);
+  const [languageReady, setLanguageReady] = useState(false);
+  const [appearanceReady, setAppearanceReady] = useState(isAppearanceReady);
+  const { t } = useTranslation();
+  const direction = useLayoutDirection();
+
+  // Light or dark: chosen in Settings, or following the phone. Every color and
+  // style reads the active scheme while rendering, and the screens are redrawn
+  // (remounted) when it changes.
+  const scheme = useResolvedScheme();
+  if (getActiveScheme() !== scheme) setActiveScheme(scheme);
+  // The color theme and font picked in Settings work the same way.
+  const look = useLook();
+  if (getActivePalette() !== look.palette) setActivePalette(look.palette);
+  if (getActiveCustomColor() !== look.custom) setActiveCustomColor(look.custom);
+  if (getActiveFont() !== look.font) setActiveFont(look.font);
+  const [lookReady, setLookReady] = useState(isLookReady);
+  useEffect(() => {
+    if (lookReady) return;
+    initLook().finally(() => setLookReady(true));
+  }, [lookReady]);
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof document === "undefined") return;
+    document.documentElement.style.colorScheme = scheme;
+    document.body.style.backgroundColor = Colors.paper;
+  }, [scheme, look.palette, look.custom]);
 
   useEffect(() => {
-    if (fontsLoaded || fontError) {
+    if (appearanceReady) return;
+    initAppearance().finally(() => setAppearanceReady(true));
+  }, [appearanceReady]);
+
+  // Load the saved language (and its text direction) before the first screen.
+  useEffect(() => {
+    initLanguage()
+      .catch(() => {})
+      .finally(() => setLanguageReady(true));
+  }, []);
+
+  useEffect(() => {
+    if ((fontsLoaded || fontError) && languageReady && appearanceReady && lookReady) {
       SplashScreen.hideAsync().catch(() => {});
     }
-  }, [fontsLoaded, fontError]);
+  }, [fontsLoaded, fontError, languageReady, appearanceReady, lookReady]);
 
-  if (!fontsLoaded && !fontError) {
+  if ((!fontsLoaded && !fontError) || !languageReady || !appearanceReady || !lookReady) {
     return null;
   }
 
@@ -80,7 +148,7 @@ export default function RootLayout() {
     return (
       <View style={styles.bootLoader} testID="setup-notice">
         <Text variant="h2" style={styles.setupTitle}>
-          Almost ready
+          {t("setup.title")}
         </Text>
         <Text variant="bodyMedium" style={styles.setupText}>
           {supabaseConfigError}
@@ -90,23 +158,30 @@ export default function RootLayout() {
   }
 
   return (
-    <ShareIntentProvider>
-      <PersistQueryClientProvider
-        client={queryClient}
-        persistOptions={{
-          persister: queryPersister,
-          maxAge: QUERY_CACHE_MAX_AGE,
-        }}
-      >
-        <AuthProvider>
-          <RootNavigator />
-        </AuthProvider>
-      </PersistQueryClientProvider>
-    </ShareIntentProvider>
+    // Every screen inherits the language's direction from here (Hebrew → right-to-left).
+    <GestureHandlerRootView style={[styles.root, { direction }]}>
+      <ShareIntentProvider>
+        <PersistQueryClientProvider
+          client={queryClient}
+          persistOptions={{
+            persister: queryPersister,
+            maxAge: QUERY_CACHE_MAX_AGE,
+          }}
+        >
+          <AuthProvider>
+            <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+            <RootNavigator key={`${scheme}/${look.palette === 'custom' ? look.custom : look.palette}/${look.font}`} />
+          </AuthProvider>
+        </PersistQueryClientProvider>
+      </ShareIntentProvider>
+    </GestureHandlerRootView>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((Colors) => ({
+  root: {
+    flex: 1,
+  },
   bootLoader: {
     flex: 1,
     alignItems: "center",
@@ -124,4 +199,4 @@ const styles = StyleSheet.create({
     textAlign: "center",
     maxWidth: 480,
   },
-});
+}));

@@ -1,6 +1,8 @@
 import React from 'react';
-import { Pressable, Text, StyleSheet, ViewStyle, TextStyle, ActivityIndicator } from 'react-native';
-import { Colors, Typography } from '../../theme';
+import { scaleTextStyle, useTextScale } from '@/theme/scale';
+import { ActivityIndicator, Pressable, StyleSheet, Text, type TextStyle, type ViewStyle } from 'react-native';
+import { Colors, Typography, themedStyles, glass, sheen } from '../../theme';
+import { tapFeedback } from '../../lib/haptics';
 
 export interface ButtonProps {
   label: string;
@@ -15,8 +17,8 @@ export interface ButtonProps {
 }
 
 /**
- * A standard button component that follows the "Decorated Book" design system.
- * Ensures a minimum tap target of 44pt.
+ * Quiet, solid buttons: sapphire for the main action, pale blue-grey for a
+ * secondary one, a hairline outline or plain text for the rest. Minimum 48pt tall.
  */
 export const Button: React.FC<ButtonProps> = ({
   label,
@@ -29,109 +31,97 @@ export const Button: React.FC<ButtonProps> = ({
   accessibilityLabel,
   testID,
 }) => {
+  const textScale = useTextScale();
   const isActionDisabled = disabled || isLoading;
-
-  const getVariantStyle = () => {
-    switch (variant) {
-      case 'secondary':
-        return styles.secondaryButton;
-      case 'outline':
-        return styles.outlineButton;
-      case 'ghost':
-        return styles.ghostButton;
-      case 'primary':
-      default:
-        return styles.primaryButton;
-    }
-  };
-
-  const getVariantTextStyle = () => {
-    switch (variant) {
-      case 'secondary':
-        return styles.secondaryText;
-      case 'outline':
-        return styles.outlineText;
-      case 'ghost':
-        return styles.ghostText;
-      case 'primary':
-      default:
-        return styles.primaryText;
-    }
-  };
 
   return (
     <Pressable
       testID={testID}
-      onPress={onPress}
+      onPress={() => {
+        tapFeedback();
+        onPress();
+      }}
       disabled={isActionDisabled}
       style={({ pressed }) => [
         styles.button,
-        getVariantStyle(),
-        isActionDisabled && styles.disabledButton,
-        pressed && !isActionDisabled && styles.pressed,
+        styles[variant],
+        pressed && !isActionDisabled && (variant === 'primary' ? styles.primaryPressed : styles.pressed),
+        isActionDisabled && styles.disabled,
         style,
       ]}
       accessibilityLabel={accessibilityLabel || label}
       accessibilityRole="button"
+      accessibilityState={{ disabled: isActionDisabled, busy: isLoading }}
     >
       {isLoading ? (
-        <ActivityIndicator
-          size="small"
-          color={variant === 'outline' || variant === 'ghost' ? Colors.accent : Colors.paper}
-        />
+        <ActivityIndicator size="small" color={variant === 'primary' ? Colors.onAccent : Colors.accent} />
       ) : (
-        <Text style={[styles.baseText, getVariantTextStyle(), textStyle]}>{label}</Text>
+        <Text style={scaleTextStyle([styles.text, styles[`${variant}Text`], textStyle], textScale)} numberOfLines={2}>
+          {label}
+        </Text>
       )}
     </Pressable>
   );
 };
 
-const styles = StyleSheet.create({
+// iOS buttons: a filled system-blue button for the main action, a tinted one
+// for the second, a grey bordered one for alternatives, and plain blue text.
+const styles = themedStyles((Colors) => ({
   button: {
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderRadius: Typography.radius.md,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
     minWidth: 44,
-    minHeight: Typography.minTap,
+    minHeight: 50,
   },
-  primaryButton: {
+  primary: {
     backgroundColor: Colors.accent,
+    ...sheen(Colors),
   },
-  secondaryButton: {
+  secondary: {
     backgroundColor: Colors.buttonSecondary,
+    borderWidth: 1,
+    borderColor: Colors.glassBorder,
   },
-  outlineButton: {
+  // The iOS grey button: a neutral fill that reads on white sheets and grey pages.
+  outline: {
+    ...glass(Colors),
+    borderWidth: 1,
+    borderColor: Colors.glassBorder,
+    boxShadow: '0px 1px 1px rgba(16, 18, 27, 0.04), 0px 6px 16px rgba(16, 18, 27, 0.06)',
+  },
+  ghost: {
     backgroundColor: 'transparent',
-    borderWidth: 1.5,
-    borderColor: Colors.accent,
   },
-  ghostButton: {
-    backgroundColor: 'transparent',
-  },
-  disabledButton: {
-    opacity: 0.5,
+  primaryPressed: {
+    backgroundColor: Colors.buttonPrimary,
   },
   pressed: {
-    opacity: 0.8,
-    transform: [{ scale: 0.98 }],
+    opacity: 0.6,
   },
-  baseText: {
-    fontFamily: Typography.bodySemi,
-    fontSize: 16,
+  disabled: {
+    opacity: 0.4,
+  },
+  text: {
+    fontFamily: Typography.body,
+    fontSize: 17,
     fontWeight: '600',
+    letterSpacing: -0.41,
+    textAlign: 'center',
   },
   primaryText: {
-    color: Colors.paper,
+    color: Colors.onAccent,
   },
   secondaryText: {
-    color: Colors.ink,
+    color: Colors.accent,
   },
   outlineText: {
     color: Colors.accent,
   },
   ghostText: {
-    color: Colors.muted,
+    color: Colors.accent,
   },
-});
+}));

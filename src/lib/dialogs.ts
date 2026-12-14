@@ -1,4 +1,5 @@
 import { Alert, Platform } from 'react-native';
+import i18n from '@/i18n';
 
 /**
  * Yes/no confirmation that works everywhere. React Native Web's Alert.alert is a
@@ -7,8 +8,8 @@ import { Alert, Platform } from 'react-native';
 export function confirmAction({
   title,
   message,
-  confirmLabel = 'OK',
-  cancelLabel = 'Cancel',
+  confirmLabel = i18n.t('common.ok'),
+  cancelLabel = i18n.t('common.cancel'),
   destructive = false,
 }: {
   title: string;

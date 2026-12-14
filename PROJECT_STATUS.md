@@ -4,6 +4,7 @@
 
 - Phase 0 (T0.1–T0.4) and Phase 1 (Streams A–E): done.
 - Phase 2 (Streams F–J): link and photo import Edge Functions are live; the import chooser, review screen, share-to-app and search are built.
+- 2026-11-22: English/Hebrew languages (with right-to-left), recipe tags (built-in + your own, suggested on import, search filter), Google sign-in and web camera fixes.
 - Typecheck and lint clean · 82 unit tests · 25/25 end-to-end web steps · iOS/Android/Web bundles · native prebuild OK.
 
 Details: `project-status/phase0-status.md`, `phase1-status.md`, `phase2-status.md`.

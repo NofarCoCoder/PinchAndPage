@@ -40,6 +40,7 @@ describe('extractJsonLdRecipe', () => {
       instructions: 'Simmer the tomatoes.\nCrack in the eggs & cover.',
       prepTime: '30 min',
       imageUrl: 'https://example.com/a.jpg',
+      tags: ['ready-30'],
     });
   });
 

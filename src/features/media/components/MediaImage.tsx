@@ -1,8 +1,8 @@
 import React from 'react';
-import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Image, type ImageContentFit, type ImageStyle } from 'expo-image';
 import { Text } from '@/components/ui/Text';
-import { Colors } from '@/theme';
+import { Colors, themedStyles } from '@/theme';
 import { useMediaUrl } from '../hooks/useMediaUrl';
 
 export interface MediaImageProps {
@@ -54,7 +54,7 @@ export function MediaImage({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((Colors) => ({
   placeholder: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -63,4 +63,4 @@ const styles = StyleSheet.create({
   placeholderText: {
     color: Colors.muted,
   },
-});
+}));

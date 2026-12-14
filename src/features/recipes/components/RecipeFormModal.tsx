@@ -1,20 +1,20 @@
 import React, { useState, type ReactNode } from 'react';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { z } from 'zod';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
-import { Colors, Typography } from '@/theme';
-import { Recipe, RecipeSchema } from '@/shared/types';
+import { splitInstructions } from '@/features/cooking/utils/instructions';
+import { IngredientStepChip, IngredientStepChoices } from '@/features/cooking/components/IngredientStepChip';
+import { Typography, themedStyles } from '@/theme';
+import { INGREDIENT_MAX_LENGTH, Recipe, RecipeSchema } from '@/shared/types';
 import { MediaImage, MediaPicker, isVideoUrl } from '@/features/media';
+import { useTranslation } from 'react-i18next';
+import { translateMessage } from '@/i18n';
+import { TAG_LIMITS, parseMinutes, timeTagFor } from '../tags/recipeTags';
+import { TagPicker } from '../tags/TagPicker';
+import { TimeField } from './TimeField';
+import { LengthCount } from './LengthCount';
 
 export type RecipeDifficulty = 'Easy' | 'Medium' | 'Hard';
 
@@ -25,6 +25,9 @@ export interface RecipeFormValues {
   prepTime?: string;
   difficulty?: RecipeDifficulty;
   mediaUrls?: string[];
+  tags?: string[];
+  /** Step per ingredient (see Recipe.ingredientSteps). */
+  ingredientSteps?: (number | null)[];
 }
 
 export type RecipeFieldName = 'title' | 'ingredients' | 'instructions' | 'prepTime';
@@ -68,9 +71,19 @@ export const RecipeFormSchema = RecipeSchema.pick({
     .min(1, 'Give this recipe a title.')
     .max(100, 'Keep the title under 100 characters.'),
   ingredients: z
-    .array(z.string().trim().min(1, 'Ingredient lines cannot be blank.'))
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1, 'Ingredient lines cannot be blank.')
+        .max(INGREDIENT_MAX_LENGTH, 'Keep each ingredient under 80 characters.')
+    )
     .min(1, 'Add at least one ingredient.'),
   instructions: z.string().trim().min(1, 'Add the method steps.'),
+  tags: z
+    .array(z.string().trim().min(1).max(TAG_LIMITS.maxLength, 'Keep each tag under 30 characters.'))
+    .max(TAG_LIMITS.maxTags, 'Use at most 20 tags.')
+    .default([]),
 });
 
 const DIFFICULTIES: RecipeDifficulty[] = ['Easy', 'Medium', 'Hard'];
@@ -103,12 +116,19 @@ export function RecipeEditor({
   const [ingredientRows, setIngredientRows] = useState<string[]>(
     initial.ingredients?.length ? [...initial.ingredients] : ['']
   );
+  // The step chosen for each ingredient row; null = worked out from the step text.
+  const [rowSteps, setRowSteps] = useState<(number | null)[]>(() =>
+    (initial.ingredients?.length ? initial.ingredients : ['']).map((_, index) => initial.ingredientSteps?.[index] ?? null)
+  );
+  const [stepPickerRow, setStepPickerRow] = useState<number | null>(null);
   const [instructions, setInstructions] = useState(initial.instructions ?? '');
   const [prepTime, setPrepTime] = useState(initial.prepTime ?? '');
   const [difficulty, setDifficulty] = useState<RecipeDifficulty | null>(
     initial.difficulty ?? null
   );
   const [mediaUrls, setMediaUrls] = useState<string[]>(initial.mediaUrls ?? []);
+  const [tags, setTags] = useState<string[]>(initial.tags ?? []);
+  const { t } = useTranslation();
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -122,35 +142,49 @@ export function RecipeEditor({
     }
   };
 
-  const addIngredient = () => setIngredientRows((previous) => [...previous, '']);
+  const addIngredient = () => {
+    setIngredientRows((previous) => [...previous, '']);
+    setRowSteps((previous) => [...previous, null]);
+  };
 
   const removeIngredient = (index: number) => {
     setIngredientRows((previous) => {
       if (previous.length === 1) return [''];
       return previous.filter((_, rowIndex) => rowIndex !== index);
     });
+    setRowSteps((previous) => (previous.length === 1 ? [null] : previous.filter((_, rowIndex) => rowIndex !== index)));
+    setStepPickerRow(null);
+  };
+
+  const steps = splitInstructions(instructions);
+  const chooseStep = (index: number, step: number | null) => {
+    setRowSteps((previous) => previous.map((value, rowIndex) => (rowIndex === index ? step : value)));
+    setStepPickerRow(null);
   };
 
   const handleSubmit = async () => {
     setError(null);
 
-    const ingredients = ingredientRows.map((row) => row.trim()).filter(Boolean);
+    const kept = ingredientRows.map((row, index) => ({ text: row.trim(), step: rowSteps[index] ?? null })).filter((row) => row.text);
+    const ingredients = kept.map((row) => row.text);
+    const ingredientSteps = kept.map((row) => row.step);
     const parsed = RecipeFormSchema.safeParse({
       title: title.trim(),
       ingredients,
       instructions: instructions.trim(),
       prepTime: prepTime.trim() || undefined,
       difficulty: difficulty ?? undefined,
+      tags,
     });
 
     if (!parsed.success) {
       const issues: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
         const key = String(issue.path[0] ?? 'form');
-        if (!issues[key]) issues[key] = issue.message;
+        if (!issues[key]) issues[key] = translateMessage(issue.message);
       }
       setFieldErrors(issues);
-      setError(issues.form ?? 'Please check the recipe details.');
+      setError(issues.form ?? t('editor.checkDetails'));
       return;
     }
 
@@ -159,11 +193,12 @@ export function RecipeEditor({
     const result = await onSubmit({
       ...parsed.data,
       mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
+      ingredientSteps,
     });
     setIsSubmitting(false);
 
     if (result.error) {
-      setError(result.error.message || 'Could not save the recipe.');
+      setError(translateMessage(result.error.message) || t('editor.saveFailed'));
       return;
     }
 
@@ -186,11 +221,8 @@ export function RecipeEditor({
       <View style={isScreen ? styles.screenCard : styles.modalCard}>
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <View style={styles.header}>
-              <Text variant="caption" style={styles.kicker}>
-                {kicker ?? (mode === 'create' ? 'INSCRIBE NEW RECIPE' : 'REVISE RECIPE')}
-              </Text>
               <Text variant="h2" style={styles.title}>
-                {heading ?? (mode === 'create' ? 'Add a Recipe' : 'Edit This Recipe')}
+                {heading ?? (mode === 'create' ? t('editor.headingCreate') : t('editor.headingEdit'))}
               </Text>
             </View>
 
@@ -205,8 +237,8 @@ export function RecipeEditor({
             ) : null}
 
             <TextField
-              label="Recipe Title"
-              placeholder="e.g., Mom's Beef Bourguignon"
+              label={t('editor.titleLabel')}
+              placeholder={t('editor.titlePlaceholder')}
               value={title}
               onChangeText={(text) => {
                 setTitle(text);
@@ -217,18 +249,14 @@ export function RecipeEditor({
             />
             {hint('title')}
 
-            <TextField
-              label="Preparation Time (optional)"
-              placeholder="e.g., 45 minutes"
-              value={prepTime}
-              onChangeText={setPrepTime}
-              style={styles.field}
-            />
+            <View style={styles.field}>
+              <TimeField value={initial.prepTime} onChange={(time) => setPrepTime(time ?? '')} />
+            </View>
             {hint('prepTime')}
 
             <View style={styles.difficultyBlock}>
               <Text variant="bodySmall" style={styles.label}>
-                Difficulty (optional)
+                {t('editor.difficultyLabel')}
               </Text>
               <View style={styles.difficultyRow}>
                 {DIFFICULTIES.map((level) => {
@@ -239,7 +267,7 @@ export function RecipeEditor({
                       onPress={() => setDifficulty(selected ? null : level)}
                       style={[styles.difficultyButton, selected && styles.difficultySelected]}
                       accessibilityRole="button"
-                      accessibilityState={{ selected }}
+                      accessibilityState={{ selected }} aria-checked={selected}
                     >
                       <Text
                         variant="caption"
@@ -248,7 +276,7 @@ export function RecipeEditor({
                           selected && styles.difficultyTextSelected,
                         ]}
                       >
-                        {level}
+                        {t(`difficulty.${level}`)}
                       </Text>
                     </Pressable>
                   );
@@ -256,40 +284,77 @@ export function RecipeEditor({
               </View>
             </View>
 
+            <TagPicker
+              tags={tags}
+              onChange={setTags}
+              suggestedTag={timeTagFor(parseMinutes(prepTime))}
+              error={fieldErrors.tags}
+            />
+
             <View style={styles.ingredientsHeader}>
               <Text variant="bodySmall" style={styles.label}>
-                Ingredients
+                {t('editor.ingredientsLabel')}
               </Text>
               <Pressable
                 onPress={addIngredient}
                 style={styles.addIngredientButton}
                 accessibilityRole="button"
-                accessibilityLabel="Add another ingredient line"
+                accessibilityLabel={t('editor.addLineLabel')}
               >
                 <Text variant="caption" style={styles.addIngredientText}>
-                  + Add line
+                  {t('editor.addLine')}
                 </Text>
               </Pressable>
             </View>
 
-            {ingredientRows.map((row, index) => (
-              <View key={index} style={styles.ingredientRow}>
-                <TextField
-                  placeholder="2 lbs chuck beef, cubed"
-                  value={row}
-                  onChangeText={(text) => updateIngredient(index, text)}
-                  style={styles.ingredientInput}
-                />
-                <Pressable
-                  onPress={() => removeIngredient(index)}
-                  style={styles.removeIngredientButton}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove ingredient ${index + 1}`}
-                >
-                  <Text style={styles.removeIngredientGlyph}>×</Text>
-                </Pressable>
-              </View>
-            ))}
+            {steps.length > 1 ? (
+              <Text variant="caption" style={styles.stepsHint}>
+                {t('editor.stepsHint')}
+              </Text>
+            ) : null}
+            {ingredientRows.map((row, index) => {
+              const open = stepPickerRow === index;
+              return (
+                <View key={index}>
+                  <View style={styles.ingredientRow}>
+                    {steps.length > 1 ? (
+                      <IngredientStepChip
+                        ingredient={row}
+                        steps={steps}
+                        chosen={rowSteps[index] ?? null}
+                        open={open}
+                        onToggle={() => setStepPickerRow(open ? null : index)}
+                        testID={`ingredient-step-${index}`}
+                      />
+                    ) : null}
+                    <TextField
+                      placeholder={t('editor.ingredientPlaceholder')}
+                      value={row}
+                      onChangeText={(text) => updateIngredient(index, text)}
+                      style={styles.ingredientInput}
+                    />
+                    <Pressable
+                      onPress={() => removeIngredient(index)}
+                      style={styles.removeIngredientButton}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('editor.removeIngredient', { number: index + 1 })}
+                    >
+                      <Text style={styles.removeIngredientGlyph}>×</Text>
+                    </Pressable>
+                  </View>
+                  <LengthCount text={row} max={INGREDIENT_MAX_LENGTH} testID={`ingredient-length-${index}`} />
+                  {open ? (
+                    <IngredientStepChoices
+                      ingredient={row}
+                      steps={steps}
+                      chosen={rowSteps[index] ?? null}
+                      onChoose={(step) => chooseStep(index, step)}
+                      testID={`ingredient-step-${index}`}
+                    />
+                  ) : null}
+                </View>
+              );
+            })}
 
             {hint('ingredients')}
 
@@ -300,8 +365,8 @@ export function RecipeEditor({
             ) : null}
 
             <TextField
-              label="Instructions"
-              placeholder={'One step per line, e.g.\nPat the beef dry.\nBrown it in a hot Dutch oven.'}
+              label={t('editor.instructionsLabel')}
+              placeholder={t('editor.instructionsPlaceholder')}
               value={instructions}
               onChangeText={(text) => {
                 setInstructions(text);
@@ -333,7 +398,7 @@ export function RecipeEditor({
                       }
                       style={styles.removeMediaButton}
                       accessibilityRole="button"
-                      accessibilityLabel="Remove attachment"
+                      accessibilityLabel={t('editor.removeAttachment')}
                     >
                       <Text style={styles.removeMediaGlyph}>×</Text>
                     </Pressable>
@@ -344,20 +409,20 @@ export function RecipeEditor({
 
             <MediaPicker
               folder={`recipe-media/${bookId}`}
-              label={mediaUrls.length > 0 ? 'Add more photos or video' : 'Attach photos or video'}
+              label={mediaUrls.length > 0 ? t('editor.addMoreMedia') : t('editor.attachMedia')}
               onUploaded={(url) => setMediaUrls((previous) => [...previous, url])}
             />
 
             <View style={styles.actions}>
               <Button
-                label="Cancel"
+                label={t('common.cancel')}
                 variant="outline"
                 onPress={onClose}
                 disabled={isSubmitting}
                 style={styles.cancelButton}
               />
               <Button
-                label={submitLabel ?? (mode === 'create' ? 'Save Recipe' : 'Save Changes')}
+                label={submitLabel ?? (mode === 'create' ? t('editor.save') : t('common.saveChanges'))}
                 variant="primary"
                 onPress={handleSubmit}
                 isLoading={isSubmitting}
@@ -371,10 +436,10 @@ export function RecipeEditor({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((Colors) => ({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(28, 25, 23, 0.65)',
+    backgroundColor: 'rgba(23, 26, 38, 0.65)',
     justifyContent: 'center',
     padding: Typography.spacing.md,
   },
@@ -410,11 +475,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: Typography.spacing.md,
   },
-  kicker: {
-    color: Colors.accent,
-    letterSpacing: 1.5,
-    fontWeight: '700',
-  },
   title: {
     color: Colors.ink,
     textAlign: 'center',
@@ -434,29 +494,32 @@ const styles = StyleSheet.create({
   difficultyBlock: {
     marginBottom: Typography.spacing.md,
   },
+  // An iOS segmented control.
   difficultyRow: {
     flexDirection: 'row',
-    gap: Typography.spacing.sm,
+    padding: 2,
+    borderRadius: 9,
+    borderCurve: 'continuous',
+    backgroundColor: Colors.surface,
   },
   difficultyButton: {
     flex: 1,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 8,
-    paddingVertical: 10,
+    borderRadius: 7,
+    borderCurve: 'continuous',
+    paddingVertical: 8,
     alignItems: 'center',
-    backgroundColor: Colors.paper,
   },
   difficultySelected: {
-    borderColor: Colors.accent,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: Colors.thumb,
+    boxShadow: '0px 3px 8px rgba(0, 0, 0, 0.12), 0px 3px 1px rgba(0, 0, 0, 0.04)',
   },
   difficultyText: {
-    color: Colors.muted,
-    fontWeight: '600',
+    color: Colors.ink,
+    fontWeight: '500',
   },
   difficultyTextSelected: {
-    color: Colors.accent,
+    color: Colors.ink,
+    fontWeight: '600',
   },
   ingredientsHeader: {
     flexDirection: 'row',
@@ -472,6 +535,10 @@ const styles = StyleSheet.create({
   addIngredientText: {
     color: Colors.accent,
     fontWeight: '700',
+  },
+  stepsHint: {
+    color: Colors.muted,
+    marginBottom: Typography.spacing.sm,
   },
   ingredientRow: {
     flexDirection: 'row',
@@ -517,12 +584,12 @@ const styles = StyleSheet.create({
   },
   videoTile: {
     flex: 1,
-    backgroundColor: Colors.ink,
+    backgroundColor: Colors.night,
     alignItems: 'center',
     justifyContent: 'center',
   },
   videoGlyph: {
-    color: Colors.paper,
+    color: Colors.ivory,
     fontSize: 22,
   },
   removeMediaButton: {
@@ -532,19 +599,19 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: 'rgba(28, 25, 23, 0.75)',
+    backgroundColor: 'rgba(23, 26, 38, 0.75)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   removeMediaGlyph: {
-    color: Colors.paper,
+    color: Colors.ivory,
     fontSize: 14,
     lineHeight: 16,
   },
   errorBanner: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: Colors.errorSoft,
     borderWidth: 1,
-    borderColor: '#FCA5A5',
+    borderColor: Colors.errorBorder,
     borderRadius: 8,
     padding: Typography.spacing.sm,
     marginBottom: Typography.spacing.md,
@@ -566,4 +633,4 @@ const styles = StyleSheet.create({
   submitButton: {
     minWidth: 150,
   },
-});
+}));

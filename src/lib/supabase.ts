@@ -3,8 +3,8 @@ import * as SecureStore from 'expo-secure-store';
 import { AppState, Platform } from 'react-native';
 
 // --- Configuration ---
-const supabaseUrl = (process.env.EXPO_PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '');
-const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
+export const supabaseUrl = (process.env.EXPO_PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '');
+export const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
 
 /** False when .env is missing the Supabase URL or key. The app shows a setup notice instead of crashing. */
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
@@ -220,7 +220,7 @@ export const uploadMedia = async (
   } else {
     // React Native streams the file from disk when it is appended as { uri, name, type }.
     const form = new FormData();
-    form.append('cacheControl', '3600');
+    form.append('cacheControl', '31536000');
     form.append('', { uri, name: fileName, type: contentType } as unknown as Blob);
     body = form;
   }
@@ -233,7 +233,7 @@ export const uploadMedia = async (
     xhr.setRequestHeader('x-upsert', 'false');
     if (webBlob) {
       xhr.setRequestHeader('Content-Type', contentType);
-      xhr.setRequestHeader('cache-control', 'max-age=3600');
+      xhr.setRequestHeader('cache-control', 'max-age=31536000');
     }
 
     xhr.upload.onprogress = (event) => {

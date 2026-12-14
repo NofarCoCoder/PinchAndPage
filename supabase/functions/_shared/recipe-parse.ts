@@ -14,7 +14,63 @@ export interface RecipeDraft {
   sourceType?: 'link' | 'photo';
   sourceUrl?: string;
   imageUrl?: string;
+  /** Built-in tag keys only (the person adds their own in the app). */
+  tags?: string[];
   confidence?: Partial<Record<'title' | 'ingredients' | 'instructions' | 'prepTime', Confidence>>;
+}
+
+/** Same keys as src/features/recipes/tags/recipeTags.ts (a unit test keeps them equal). */
+export const BUILTIN_TAG_KEYS = [
+  'gluten-free',
+  'dairy-free',
+  'egg-free',
+  'nut-free',
+  'sugar-free',
+  'vegan',
+  'vegetarian',
+  'meat',
+  'dairy',
+  'parve',
+  'no-oven',
+  'no-mixer',
+  'no-cook',
+  'one-pot',
+  'air-fryer',
+  'ready-10',
+  'ready-30',
+  'ready-60',
+  'kid-friendly',
+  'make-ahead',
+  'freezer-friendly',
+  'holiday',
+] as const;
+const BUILTIN_TAG_SET = new Set<string>(BUILTIN_TAG_KEYS);
+const TIME_TAGS = ['ready-10', 'ready-30', 'ready-60'];
+
+/** The time tag for a total time in minutes, if it is an hour or less. */
+export function timeTagFor(minutes: number): string | undefined {
+  if (minutes <= 0) return undefined;
+  if (minutes <= 10) return 'ready-10';
+  if (minutes <= 30) return 'ready-30';
+  if (minutes <= 60) return 'ready-60';
+  return undefined;
+}
+
+/** Minutes in "1 hr 30 min", "45 min", "PT45M", "45 דקות" or "שעה"; 0 when unclear. */
+export function minutesInText(text: string | undefined): number {
+  if (!text) return 0;
+  const iso = minutesOf(text);
+  if (iso) return iso;
+  const value = text.toLowerCase();
+  const hours = /(\d+(?:[.,]\d+)?)\s*(h|hr|hrs|hour|hours|שעה|שעות)(?![a-z])/.exec(value);
+  const mins = /(\d+)\s*(m|min|mins|minute|minutes|דק|דקה|דקות)/.exec(value);
+  let total = 0;
+  if (hours) total += Math.round(parseFloat(hours[1].replace(',', '.')) * 60);
+  if (mins) total += Number(mins[1]);
+  if (!total && /שעה וחצי/.test(value)) total = 90;
+  else if (!total && /חצי שעה/.test(value)) total = 30;
+  else if (!total && /^\s*שעה\s*$/.test(value)) total = 60;
+  return total;
 }
 
 export const LIMITS = {
@@ -227,10 +283,54 @@ export function extractJsonLdRecipe(html: string): RecipeDraft | undefined {
       instructions: steps.join('\n'),
       prepTime,
       imageUrl: firstImage(recipe.image),
+      tags: tagsFromJsonLd(recipe),
     });
     if (draft.title && (draft.ingredients.length || draft.instructions)) return draft;
   }
   return undefined;
+}
+
+/** Tags a site declared: schema.org diets plus well-known keywords. */
+const DIET_TAGS: Record<string, string> = {
+  glutenfreediet: 'gluten-free',
+  vegandiet: 'vegan',
+  vegetariandiet: 'vegetarian',
+  lowlactosediet: 'dairy-free',
+  kosherdiet: '',
+};
+const KEYWORD_TAGS: [RegExp, string][] = [
+  [/gluten[- ]?free|ללא גלוטן/i, 'gluten-free'],
+  [/dairy[- ]?free|non[- ]?dairy|ללא חלב/i, 'dairy-free'],
+  [/egg[- ]?free|ללא ביצים/i, 'egg-free'],
+  [/nut[- ]?free|ללא אגוזים/i, 'nut-free'],
+  [/sugar[- ]?free|ללא סוכר/i, 'sugar-free'],
+  [/\bvegan\b|טבעוני/i, 'vegan'],
+  [/\bvegetarian\b|צמחוני/i, 'vegetarian'],
+  [/\bparve\b|\bpareve\b|פרווה/i, 'parve'],
+  [/\bno[- ]bake\b|ללא אפייה/i, 'no-oven'],
+  [/\bone[- ](pot|pan)\b/i, 'one-pot'],
+  [/\bair[- ]?fryer\b|אייר פרייר|סיר טיגון/i, 'air-fryer'],
+  [/\bmake[- ]ahead\b/i, 'make-ahead'],
+  [/\bfreezer[- ]friendly\b/i, 'freezer-friendly'],
+  [/\bkid[- ]friendly\b/i, 'kid-friendly'],
+];
+
+export function tagsFromJsonLd(recipe: Record<string, unknown>): string[] {
+  const tags = new Set<string>();
+  const diets = Array.isArray(recipe.suitableForDiet) ? recipe.suitableForDiet : [recipe.suitableForDiet];
+  for (const diet of diets) {
+    if (typeof diet !== 'string') continue;
+    const key = diet.replace(/^.*[/#:]/, '').toLowerCase();
+    if (DIET_TAGS[key]) tags.add(DIET_TAGS[key]);
+  }
+  const keywordText = [recipe.keywords, recipe.recipeCategory]
+    .flatMap((value) => (Array.isArray(value) ? value : [value]))
+    .filter((value): value is string => typeof value === 'string')
+    .join(', ');
+  for (const [pattern, tag] of KEYWORD_TAGS) {
+    if (pattern.test(keywordText)) tags.add(tag);
+  }
+  return [...tags];
 }
 
 // ---------------------------------------------------------------------------
@@ -275,6 +375,17 @@ export function normalizeDraft(raw: Partial<Record<keyof RecipeDraft, unknown>>)
   if (raw.sourceType === 'link' || raw.sourceType === 'photo') draft.sourceType = raw.sourceType;
   if (typeof raw.sourceUrl === 'string' && /^https?:\/\//i.test(raw.sourceUrl)) draft.sourceUrl = raw.sourceUrl;
   if (typeof raw.imageUrl === 'string' && /^https:\/\//i.test(raw.imageUrl)) draft.imageUrl = raw.imageUrl;
+
+  // Tags: built-in keys only, plus the time tag that fits the total time.
+  const tags: string[] = [];
+  for (const value of Array.isArray(raw.tags) ? raw.tags : []) {
+    if (typeof value === 'string' && BUILTIN_TAG_SET.has(value) && !tags.includes(value)) tags.push(value);
+  }
+  if (!tags.some((tag) => TIME_TAGS.includes(tag))) {
+    const timeTag = timeTagFor(minutesInText(draft.prepTime));
+    if (timeTag) tags.push(timeTag);
+  }
+  if (tags.length) draft.tags = tags.slice(0, 20);
 
   if (raw.confidence && typeof raw.confidence === 'object') {
     const confidence: RecipeDraft['confidence'] = {};
@@ -338,4 +449,150 @@ export function isTikTokUrl(value: string): boolean {
 export function findFirstUrl(text: string): string | undefined {
   const match = /https?:\/\/[^\s<>"']+/i.exec(text);
   return match?.[0].replace(/[),.;!?]+$/, '');
+}
+
+// ---------------------------------------------------------------------------
+// TikTok
+
+/** Share links from the TikTok app ("vt.tiktok.com/…", "vm.tiktok.com/…", "tiktok.com/t/…") redirect to the video. */
+export function isTikTokShortUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return /^(vm|vt)\.tiktok\.com$/i.test(url.hostname) || (isTikTokUrl(value) && url.pathname.startsWith('/t/'));
+  } catch {
+    return false;
+  }
+}
+
+/** The video address without tracking parameters (TikTok's caption lookup wants the plain address). */
+export function canonicalTikTokUrl(value: string): string {
+  const url = new URL(value);
+  url.search = '';
+  url.hash = '';
+  return url.toString();
+}
+
+const GENERIC_TIKTOK_TEXT = /^(tiktok|make your day|tiktok - make your day|watch more.*on tiktok.*)$/i;
+
+/**
+ * The video description from a TikTok video page, for when the caption lookup
+ * refuses: the page's embedded data ("desc"), else its og:description.
+ */
+export function tiktokDescriptionFromHtml(html: string): string | undefined {
+  const candidates: string[] = [];
+  const desc = /"desc"\s*:\s*"((?:[^"\\]|\\.){3,})"/.exec(html);
+  if (desc) {
+    try {
+      candidates.push(JSON.parse(`"${desc[1]}"`) as string);
+    } catch {
+      // Malformed escape; try the meta tags.
+    }
+  }
+  const og = extractMeta(html, 'og:description');
+  if (og) candidates.push(og);
+  const meta = extractMeta(html, 'description');
+  if (meta) candidates.push(meta);
+  for (const candidate of candidates) {
+    const text = candidate.trim();
+    if (text.length >= 3 && !GENERIC_TIKTOK_TEXT.test(text)) return text;
+  }
+  return undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Pasted recipe text (no AI): find the ingredient and method sections.
+
+const INGREDIENT_HEADING =
+  /^(ingredients?|ingredient list|what you(?:'|’)?ll need|you(?:'|’)?ll need|you will need|for the [\p{L} ]{2,30}|מצרכים|מרכיבים|רכיבים|חומרים|מה צריך)$/iu;
+const METHOD_HEADING =
+  /^(instructions?|method|directions?|preparation|steps|how to make(?: it)?|to make|אופן (?:ה)?הכנה|הוראות(?: ה)?הכנה|הכנה|שלבי (?:ה)?הכנה|דרך (?:ה)?הכנה|ההכנה)$/iu;
+const LIST_MARKER = /^\s*(?:[-*•·▪◦‣–—]|\d{1,2}[.)]|step\s*\d+\s*[:.)-]?|שלב\s*\d+\s*[:.)-]?)\s*/iu;
+const QUANTITY_START =
+  /^\s*(?:[-*•·▪◦‣]\s*)?(?:\d+(?:[.,/]\d+)?|[½⅓⅔¼¾⅛]|a |an |one |two |three |half |pinch|חצי|רבע|כוס|כפית|כף|קורט|\d)/iu;
+
+function headingText(line: string): string {
+  return line
+    .replace(/\p{Extended_Pictographic}/gu, '')
+    .replace(/^[\s#*_>:\-–—•·=]+|[\s#*_:\-–—•·=]+$/g, '')
+    .trim();
+}
+
+/** Splits pasted recipe text into title, ingredients and method. */
+export function splitRecipeText(text: string): Partial<Record<keyof RecipeDraft, unknown>> {
+  const lines = text
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  let title = '';
+  const ingredients: string[] = [];
+  const steps: string[] = [];
+  let section: 'intro' | 'ingredients' | 'method' = 'intro';
+  const intro: string[] = [];
+
+  for (const line of lines) {
+    const head = headingText(line);
+    const [label, ...restParts] = head.split(/\s*:\s*/);
+    const rest = restParts.join(': ').trim();
+    if (INGREDIENT_HEADING.test(head) || (rest && INGREDIENT_HEADING.test(label))) {
+      section = 'ingredients';
+      if (rest && !INGREDIENT_HEADING.test(head)) ingredients.push(...rest.split(/\s*,\s*/).filter(Boolean));
+      continue;
+    }
+    if (METHOD_HEADING.test(head) || (rest && METHOD_HEADING.test(label))) {
+      section = 'method';
+      if (rest && !METHOD_HEADING.test(head)) steps.push(rest);
+      continue;
+    }
+    const item = line.replace(LIST_MARKER, '').trim();
+    if (!item) continue;
+    if (section === 'ingredients') ingredients.push(item);
+    else if (section === 'method') steps.push(item);
+    else intro.push(line);
+  }
+
+  if (!ingredients.length && !steps.length) {
+    // No headings: short lines starting with a quantity are ingredients, the rest are steps.
+    for (const [index, line] of intro.entries()) {
+      if (index === 0 && !QUANTITY_START.test(line) && line.length <= 80) {
+        title = headingText(line);
+        continue;
+      }
+      if (QUANTITY_START.test(line) && line.length <= 80) ingredients.push(line.replace(LIST_MARKER, '').trim() || line);
+      else steps.push(line.replace(LIST_MARKER, '').trim());
+    }
+  } else {
+    const first = intro.find((line) => line.length <= 80);
+    if (first) title = headingText(first);
+  }
+
+  // Only an explicit time line counts ("Total time: 40 min", "זמן הכנה: 30 דקות"),
+  // not the minutes inside a step.
+  const timeLine = lines.find((line) => /(total|prep|ready in|time\b|זמן|מוכן תוך)/iu.test(line) && minutesInText(line));
+  const minutes = timeLine ? minutesInText(timeLine) : 0;
+  return {
+    title,
+    ingredients,
+    instructions: steps.join('\n'),
+    prepTime: minutes ? `${minutes} min` : undefined,
+  };
+}
+
+/**
+ * The video file address embedded in a TikTok video page ("playAddr", or
+ * "downloadAddr"), unescaped. Undefined when the page doesn't include one.
+ */
+export function tiktokVideoUrlFromHtml(html: string): string | undefined {
+  for (const key of ['playAddr', 'downloadAddr']) {
+    const match = new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.){10,})"`).exec(html);
+    if (!match) continue;
+    try {
+      const url = JSON.parse(`"${match[1]}"`) as string;
+      if (/^https:\/\//i.test(url)) return url;
+    } catch {
+      // Try the next key.
+    }
+  }
+  return undefined;
 }

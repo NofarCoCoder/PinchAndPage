@@ -9,25 +9,44 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.nofar3471.pinchandpage",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "icon": {
+        "light": "./assets/images/icon.png",
+        "dark": "./assets/images/icon-dark.png",
+        "tinted": "./assets/images/icon-tinted.png"
+      }
     },
     "android": {
       "package": "com.nofar3471.pinchandpage",
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "monochromeImage": "./assets/images/adaptive-icon-monochrome.png",
+        "backgroundColor": "#263B73"
+      }
     },
     "web": {
       "bundler": "metro",
-      "output": "server",
-      "favicon": "./assets/images/favicon.png"
+      "output": "single",
+      "favicon": "./assets/images/favicon.png",
+      "name": "Pinch & Page",
+      "shortName": "Pinch & Page",
+      "description": "Your family cookbooks, with recipes from links, photos and videos.",
+      "themeColor": "#263B73",
+      "backgroundColor": "#F5F5F2"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FDFBE7",
+          "backgroundColor": "#F5F5F2",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 150,
+          "dark": {
+            "backgroundColor": "#171A26",
+            "image": "./assets/images/splash-icon.png"
+          }
         }
       ],
       "expo-video",
@@ -56,6 +75,28 @@
             "image/*"
           ],
           "iosShareExtensionName": "Pinch and Page"
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": [
+              "en",
+              "he"
+            ],
+            "android": [
+              "en",
+              "he"
+            ]
+          }
+        }
+      ],
+      "expo-notifications",
+      [
+        "expo-widgets",
+        {
+          "groupIdentifier": "group.com.nofar3471.pinchandpage"
         }
       ]
     ],

@@ -1,4 +1,5 @@
 import type { RecipeDraft } from '@/shared/types';
+import i18n from '@/i18n';
 import type { PickedMedia } from '@/features/media';
 import type { ImportMethod } from './importService';
 
@@ -38,28 +39,23 @@ export const importDraftStore = {
   },
 };
 
-/** "Please check" notes for fields the reader was unsure about. */
+/** "Please check" notes for fields the reader was unsure about (in the app's language). */
 export function confidenceHints(
   draft: RecipeDraft
 ): Partial<Record<'title' | 'ingredients' | 'instructions' | 'prepTime', string>> {
   const hints: Partial<Record<'title' | 'ingredients' | 'instructions' | 'prepTime', string>> = {};
-  const labels = {
-    title: 'title',
-    ingredients: 'ingredients',
-    instructions: 'steps',
-    prepTime: 'time',
-  } as const;
-  for (const field of Object.keys(labels) as (keyof typeof labels)[]) {
+  for (const field of ['title', 'ingredients', 'instructions', 'prepTime'] as const) {
     const level = draft.confidence?.[field];
-    if (level === 'low') hints[field] = `Please check the ${labels[field]}: this part was hard to read.`;
-    else if (level === 'medium') hints[field] = `Worth a quick look: the ${labels[field]} may not be exact.`;
+    const name = i18n.t(`hints.fields.${field}`);
+    if (level === 'low') hints[field] = i18n.t('hints.low', { field: name });
+    else if (level === 'medium') hints[field] = i18n.t('hints.medium', { field: name });
   }
-  if (!draft.title.trim() && !hints.title) hints.title = 'Add a title for this recipe.';
+  if (!draft.title.trim() && !hints.title) hints.title = i18n.t('hints.noTitle');
   if (draft.ingredients.length === 0 && !hints.ingredients) {
-    hints.ingredients = 'No ingredients were found. Add them here.';
+    hints.ingredients = i18n.t('hints.noIngredients');
   }
   if (!draft.instructions.trim() && !hints.instructions) {
-    hints.instructions = 'No steps were found. Add them here.';
+    hints.instructions = i18n.t('hints.noSteps');
   }
   return hints;
 }

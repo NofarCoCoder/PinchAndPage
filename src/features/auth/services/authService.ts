@@ -1,9 +1,12 @@
 import { supabase } from '@/lib/supabase';
 import { Profile } from '@/shared/types';
-import { Session, User } from '@supabase/supabase-js';
+import { FunctionsHttpError, Session, User } from '@supabase/supabase-js';
 import * as WebBrowser from 'expo-web-browser';
-import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
+import i18n, { translateMessage } from '@/i18n';
+
+/** Must be listed exactly in Supabase → Authentication → URL Configuration → Redirect URLs. */
+export const OAUTH_NATIVE_REDIRECT = 'pinchandpage://auth-callback';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -30,10 +33,26 @@ const supabaseHost = (process.env.EXPO_PUBLIC_SUPABASE_URL || '')
   .replace(/\/.*$/, '');
 
 function connectionError(): Error {
-  return new Error(
+  // Developer detail goes to the console; people get a plain message in their language.
+  console.warn(
     `Can't reach Supabase${supabaseHost ? ` at ${supabaseHost}` : ''}. ` +
       'Check EXPO_PUBLIC_SUPABASE_URL in .env and make sure the project is active.'
   );
+  return new Error(i18n.t('auth.errors.connection'));
+}
+
+/** Supabase Auth answers in English; turn the common ones into the app's language. */
+const KNOWN_AUTH_MESSAGES: [RegExp, string][] = [
+  [/invalid login credentials/i, 'auth.errors.invalidCredentials'],
+  [/email not confirmed/i, 'auth.errors.emailNotConfirmed'],
+  [/already (been )?registered|already exists/i, 'auth.errors.alreadyRegistered'],
+  [/password should be at least/i, 'auth.errors.passwordShort'],
+  [/unable to validate email|invalid email/i, 'auth.errors.emailInvalid'],
+];
+
+function localizeAuthError(error: Error): Error {
+  const match = KNOWN_AUTH_MESSAGES.find(([pattern]) => pattern.test(error.message));
+  return match ? new Error(i18n.t(match[1])) : error;
 }
 
 function toAuthError(error: unknown, fallback: string): Error {
@@ -44,7 +63,7 @@ function toAuthError(error: unknown, fallback: string): Error {
     ) {
       return connectionError();
     }
-    return error;
+    return localizeAuthError(error);
   }
   return new Error(fallback);
 }
@@ -140,7 +159,16 @@ export const authService = {
    */
   async signInWithOAuth(provider: OAuthProvider): Promise<AuthResponse> {
     const fail = (error: Error): AuthResponse => ({ user: null, session: null, error });
-    const redirectUrl = Linking.createURL('/');
+    // Native: a fixed deep link, so it matches Supabase's Redirect URLs exactly. (In a
+    // development build Linking.createURL adds the dev server's address, which changes
+    // with the network and then fails the allow list, sending people to the Site URL.)
+    // Web: come back to the page the app is served from. Built by hand because
+    // Linking.createURL('/') drops the trailing slash ("http://host:8081"), which does not
+    // match a "http://host:8081/**" Redirect URL and also falls back to the Site URL.
+    const redirectUrl =
+      Platform.OS === 'web' && typeof window !== 'undefined'
+        ? `${window.location.origin}/`
+        : OAUTH_NATIVE_REDIRECT;
 
     try {
       const { data, error } = await supabase.auth.signInWithOAuth({
@@ -217,6 +245,33 @@ export const authService = {
       return {
         error: toAuthError(err, 'An unexpected error occurred during sign out'),
       };
+    }
+  },
+
+  /**
+   * Permanently deletes the signed-in account: the delete-account Edge Function
+   * removes the user's files and the user (the database cascades the rest).
+   * Afterwards the local session is dropped, since the server no longer knows it.
+   */
+  async deleteAccount(): Promise<{ error: Error | null }> {
+    try {
+      const { error } = await supabase.functions.invoke('delete-account', { body: { confirm: true } });
+      if (error) {
+        let message = i18n.t('profile.deleteFailed');
+        if (error instanceof FunctionsHttpError) {
+          try {
+            const body = await (error.context as Response).json();
+            if (body?.error?.message) message = translateMessage(body.error.message);
+          } catch {
+            // Not JSON; keep the general message.
+          }
+        }
+        return { error: new Error(message) };
+      }
+      await supabase.auth.signOut({ scope: 'local' });
+      return { error: null };
+    } catch {
+      return { error: new Error(i18n.t('profile.deleteFailed')) };
     }
   },
 

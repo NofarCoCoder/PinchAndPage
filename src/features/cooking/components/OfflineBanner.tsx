@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNetworkState } from 'expo-network';
 import { Text, View } from '@/tw';
+import { useTranslation } from 'react-i18next';
 
 export interface OfflineBannerProps {
   message?: string;
@@ -10,9 +11,8 @@ export interface OfflineBannerProps {
  * Small notice shown while the device has no connection. Saved (cached) recipes
  * keep working; edits and uploads wait until the connection returns.
  */
-export function OfflineBanner({
-  message = 'Offline — showing the saved copy of this recipe.',
-}: OfflineBannerProps) {
+export function OfflineBanner({ message }: OfflineBannerProps) {
+  const { t } = useTranslation();
   const { isConnected, isInternetReachable } = useNetworkState();
   const isOffline = isConnected === false || isInternetReachable === false;
 
@@ -24,7 +24,7 @@ export function OfflineBanner({
       accessibilityRole="alert"
       testID="offline-banner"
     >
-      <Text className="text-center font-body text-xs font-semibold text-notice-ink">{message}</Text>
+      <Text className="text-center font-body text-xs font-semibold text-notice-ink">{message ?? t('offline.recipe')}</Text>
     </View>
   );
 }

@@ -10,7 +10,7 @@ const port = Number(process.argv[2] || process.env.MOCK_SUPABASE_PORT || 54329);
 
 const users = new Map(); // email -> { id, email, password, user_metadata }
 const sessions = new Map(); // access_token -> user id
-const tables = { profiles: [], books: [], recipes: [] };
+const tables = { profiles: [], books: [], recipes: [], import_batches: [], import_jobs: [], share_links: [] };
 const objects = new Map(); // "bucket/path" -> { body: Buffer, type }
 export const log = [];
 
@@ -81,6 +81,7 @@ function canSee(table, row, uid) {
     const book = tables.books.find((b) => b.id === row.book_id);
     return !!book && book.owner_id === uid;
   }
+  if (table === 'import_batches' || table === 'import_jobs' || table === 'share_links') return row.owner_id === uid;
   return false;
 }
 
@@ -109,6 +110,9 @@ function applyFilters(rows, params) {
 
 function withDefaults(table, row) {
   const now = new Date().toISOString();
+  if (table === 'share_links') {
+    return { token: crypto.randomBytes(20).toString('hex'), created_at: now, ...row };
+  }
   if (table === 'books') {
     return { id: crypto.randomUUID(), description: null, cover_image_url: null, created_at: now, ...row };
   }
@@ -119,6 +123,7 @@ function withDefaults(table, row) {
       prep_time: null,
       difficulty: null,
       media_urls: [],
+      tags: [],
       source_type: 'manual',
       source_url: null,
       is_favorite: false,
@@ -226,7 +231,7 @@ async function handleRest(req, res, table, params) {
       }
       Object.assign(row, body);
     }
-    log.push({ op: 'update', table, count: targets.length });
+    log.push({ op: 'update', table, count: targets.length, body });
     if (prefer.includes('return=representation')) return respondRows(targets);
     return send(res, 204, undefined);
   }
@@ -286,16 +291,19 @@ async function handleStorage(req, res, rest) {
 async function handleSearch(req, res) {
   const uid = currentUserId(req);
   if (!uid) return send(res, 401, { message: 'JWT expired' });
-  const { q = '' } = JSON.parse((await readBody(req)).toString() || '{}');
+  const { q = '', tag_filter: tagFilter = [] } = JSON.parse((await readBody(req)).toString() || '{}');
   const needle = String(q).trim().toLowerCase();
-  log.push({ op: 'rpc', fn: 'search_recipes', q: needle });
-  if (!needle) return send(res, 200, []);
+  log.push({ op: 'rpc', fn: 'search_recipes', q: needle, tags: tagFilter });
+  if (!needle && tagFilter.length === 0) return send(res, 200, []);
   const rows = tables.recipes
     .filter((row) => canSee('recipes', row, uid))
+    .filter((row) => tagFilter.every((tag) => (row.tags || []).includes(tag)))
     .filter(
       (row) =>
+        !needle ||
         row.title.toLowerCase().includes(needle) ||
-        (row.ingredients || []).some((line) => String(line).toLowerCase().includes(needle))
+        (row.ingredients || []).some((line) => String(line).toLowerCase().includes(needle)) ||
+        (row.tags || []).some((tag) => String(tag).toLowerCase().includes(needle))
     )
     .slice(0, 50);
   return send(res, 200, rows);
@@ -310,6 +318,39 @@ async function handleFunction(req, res, name) {
   const body = JSON.parse((await readBody(req)).toString() || '{}');
   log.push({ op: 'function', name, body });
 
+  // Like the real "share" function: view what a link shares, or copy it into the caller's account.
+  if (name === 'share') {
+    const link = tables.share_links.find((row) => row.token === body.token);
+    if (!link) return fnError(res, 404, 'not_found', 'This link doesn’t work any more. Ask for a new one.');
+    const book = link.kind === 'book' ? tables.books.find((row) => row.id === link.target_id) : null;
+    const recipe = link.kind === 'recipe' ? tables.recipes.find((row) => row.id === link.target_id) : null;
+    const owned = (row) => tables.recipes.filter((r) => r.book_id === row.id);
+    const asText = (r) => ({ title: r.title, prepTime: r.prep_time ?? null, ingredients: r.ingredients ?? [], instructions: r.instructions ?? '', tags: r.tags ?? [], photoUrl: null });
+    if (body.action === 'view') {
+      if (recipe) return send(res, 200, { kind: 'recipe', sharedBy: 'Test Cook', recipe: asText(recipe) });
+      return send(res, 200, {
+        kind: 'book',
+        sharedBy: 'Test Cook',
+        book: { title: book.title, description: book.description, coverUrl: null, recipeCount: owned(book).length, recipes: owned(book).map(asText) },
+      });
+    }
+    const copyRecipe = (r, bookId) => {
+      const { id: _id, book_id: _book, created_at: _c, updated_at: _u, ...rest } = r;
+      const row = withDefaults('recipes', { ...rest, book_id: bookId, source_type: 'shared', media_urls: [] });
+      tables.recipes.push(row);
+      return row;
+    };
+    if (recipe) {
+      const target = tables.books.find((row) => row.id === body.bookId && row.owner_id === uid);
+      if (!target) return fnError(res, 403, 'not_your_book', 'Pick one of your own cookbooks.');
+      return send(res, 200, { bookId: target.id, recipeId: copyRecipe(recipe, target.id).id });
+    }
+    const created = withDefaults('books', { owner_id: uid, title: book.title, description: book.description, cover_style: book.cover_style ?? null });
+    tables.books.push(created);
+    owned(book).forEach((r) => copyRecipe(r, created.id));
+    return send(res, 200, { bookId: created.id });
+  }
+
   if (name === 'import-link') {
     if (String(body.url).includes('no-recipe')) {
       return fnError(res, 422, 'no_structured_recipe', 'We couldn’t find a recipe on that page. You can type it in instead.');
@@ -321,6 +362,7 @@ async function handleFunction(req, res, name) {
         ingredients: ['4 eggs', '1 can crushed tomatoes', '1 tsp cumin'],
         instructions: 'Simmer the tomatoes with cumin.\nCrack in the eggs and cover until set.',
         prepTime: '25 min',
+        tags: ['vegetarian', 'ready-30'],
         sourceType: 'link',
         sourceUrl: body.url,
       },
@@ -347,7 +389,104 @@ async function handleFunction(req, res, name) {
       },
     });
   }
+  if (name === 'import-batch') {
+    if (body.action === 'start') {
+      const count = Number(body.count);
+      if (!(count >= 1 && count <= 100)) return fnError(res, 400, 'too_many_photos', 'Choose up to 100 photos at a time.');
+      const book = tables.books.find((b) => b.id === body.bookId && b.owner_id === uid);
+      if (!book) return fnError(res, 404, 'book_not_found', 'Choose one of your cookbooks.');
+      const batch = { id: crypto.randomUUID(), owner_id: uid, book_id: book.id, total: count, created_at: new Date().toISOString(), finished_at: null, seen_at: null };
+      tables.import_batches.push(batch);
+      const paths = Array.from({ length: count }, (_, i) => `${uid}/bulk/${batch.id}/${i + 1}.jpg`);
+      paths.forEach((path, i) => tables.import_jobs.push({ id: crypto.randomUUID(), batch_id: batch.id, owner_id: uid, position: i + 1, path, status: 'waiting' }));
+      return send(res, 200, { batchId: batch.id, paths });
+    }
+    return fnError(res, 400, 'bad_request', 'Unknown action.');
+  }
+  if (name === 'import-text') {
+    const text = String(body.text ?? '').trim();
+    if (text.length < 20) return fnError(res, 400, 'text_too_short', 'Paste the whole recipe: its ingredients and how to make it.');
+    // Canned split (the real splitting is unit-tested): first line is the title.
+    const lines = text.split('\n').map((line) => line.trim()).filter(Boolean);
+    return send(res, 200, {
+      draft: {
+        title: lines[0],
+        ingredients: ['3 bananas', '2 cups flour'],
+        instructions: 'Mash and bake 55 minutes.',
+        confidence: { title: 'high', ingredients: 'high', instructions: 'high' },
+      },
+      method: 'ai',
+    });
+  }
+  if (name === 'import-video') {
+    const path = String(body.path ?? '');
+    if (!path.startsWith(`${uid}/`) || !objects.has(`import-temp/${path}`)) {
+      return fnError(res, 404, 'video_missing', 'The video didn’t upload. Please try again.');
+    }
+    objects.delete(`import-temp/${path}`); // the real function always cleans up
+    return send(res, 200, {
+      draft: {
+        title: 'Spoken Pasta',
+        ingredients: ['200g spaghetti', '2 cloves garlic', 'olive oil'],
+        instructions: 'Boil the spaghetti 9 minutes.\nFry the garlic in olive oil.\nToss together.',
+        confidence: { title: 'high', ingredients: 'low', instructions: 'medium' },
+      },
+      method: 'video',
+    });
+  }
+  if (name === 'delete-account') {
+    if (body.confirm !== true) return fnError(res, 400, 'not_confirmed', 'Confirm that you want to delete your account.');
+    // Same effect as the real function: files under "<uid>/", then the user (tables cascade).
+    for (const key of [...objects.keys()]) {
+      if (key.split('/')[1] === uid) objects.delete(key);
+    }
+    const bookIds = new Set(tables.books.filter((b) => b.owner_id === uid).map((b) => b.id));
+    tables.recipes = tables.recipes.filter((r) => !bookIds.has(r.book_id));
+    tables.books = tables.books.filter((b) => b.owner_id !== uid);
+    tables.profiles = tables.profiles.filter((p) => p.id !== uid);
+    for (const [email, user] of users) if (user.id === uid) users.delete(email);
+    for (const [token, owner] of sessions) if (owner === uid) sessions.delete(token);
+    return send(res, 200, { deleted: true });
+  }
   return fnError(res, 404, 'not_found', `mock: no function ${name}`);
+}
+
+// Stands in for the import-worker: each progress check reads one uploaded photo.
+function runMockWorker() {
+  const job = tables.import_jobs.find((j) => j.status === 'waiting' && objects.has(`import-temp/${j.path}`));
+  if (!job) return;
+  const batch = tables.import_batches.find((b) => b.id === job.batch_id);
+  objects.delete(`import-temp/${job.path}`);
+  if (job.position === 2) {
+    job.status = 'not_recipe'; // the second photo of every batch "has no recipe"
+  } else {
+    const recipe = withDefaults('recipes', {
+      book_id: batch.book_id,
+      title: `Photo recipe ${job.position}`,
+      ingredients: ['2 cups flour', '1 cup milk'],
+      instructions: 'Mix.\nBake 30 minutes.',
+      source_type: 'photo',
+      needs_review: true,
+    });
+    tables.recipes.push(recipe);
+    job.status = 'done';
+    job.recipe_id = recipe.id;
+  }
+  if (!tables.import_jobs.some((j) => j.batch_id === batch.id && j.status === 'waiting')) batch.finished_at = new Date().toISOString();
+}
+
+async function handleImportProgress(req, res) {
+  const uid = currentUserId(req);
+  if (!uid) return send(res, 401, { message: 'JWT required' });
+  runMockWorker();
+  const rows = tables.import_batches
+    .filter((b) => b.owner_id === uid && !b.seen_at)
+    .map((b) => {
+      const jobs = tables.import_jobs.filter((j) => j.batch_id === b.id);
+      const count = (status) => jobs.filter((j) => j.status === status).length;
+      return { batch_id: b.id, book_id: b.book_id, total: b.total, done: count('done'), not_recipe: count('not_recipe'), failed: count('failed'), created_at: b.created_at, finished_at: b.finished_at };
+    });
+  return send(res, 200, rows);
 }
 
 const server = http.createServer(async (req, res) => {
@@ -391,6 +530,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 204, undefined);
     }
     if (path === '/rest/v1/rpc/search_recipes') return handleSearch(req, res);
+    if (path === '/rest/v1/rpc/my_import_progress') return handleImportProgress(req, res);
     if (path.startsWith('/functions/v1/')) return handleFunction(req, res, path.slice('/functions/v1/'.length));
     if (path.startsWith('/rest/v1/')) {
       return handleRest(req, res, path.slice('/rest/v1/'.length), url.searchParams);

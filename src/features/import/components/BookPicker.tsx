@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
-import { Colors, Typography } from '@/theme';
+import { Chip } from '@/components/ui/Chip';
+import { Colors, Typography, themedStyles } from '@/theme';
 import { useBooks } from '@/features/books';
+import { useTranslation } from 'react-i18next';
+import { translateMessage } from '@/i18n';
 
 export interface BookPickerProps {
   selectedBookId: string | null;
@@ -11,21 +14,22 @@ export interface BookPickerProps {
   error?: string;
 }
 
-const DEFAULT_BOOK_TITLE = 'My Recipes';
 
 /** Lets the person choose which cookbook the new recipe goes into. */
 export function BookPicker({ selectedBookId, onSelect, error }: BookPickerProps) {
   const { books, isLoading, createBook } = useBooks();
   const [isCreating, setIsCreating] = useState(false);
+  const { t } = useTranslation();
+  const defaultTitle = t('import.book.defaultTitle');
   const [createError, setCreateError] = useState<string | null>(null);
 
   const handleCreate = async () => {
     setIsCreating(true);
     setCreateError(null);
-    const result = await createBook({ title: DEFAULT_BOOK_TITLE });
+    const result = await createBook({ title: defaultTitle });
     setIsCreating(false);
     if (result.error || !result.data) {
-      setCreateError(result.error?.message ?? 'Could not create the cookbook. Please try again.');
+      setCreateError(translateMessage(result.error?.message) || t('import.book.createFailed'));
       return;
     }
     onSelect(result.data.id);
@@ -34,17 +38,17 @@ export function BookPicker({ selectedBookId, onSelect, error }: BookPickerProps)
   return (
     <View style={styles.block} testID="book-picker">
       <Text variant="bodySmall" style={styles.label}>
-        Save to cookbook
+        {t('import.book.label')}
       </Text>
       {isLoading ? (
         <ActivityIndicator color={Colors.accent} style={styles.loader} />
       ) : books.length === 0 ? (
         <View>
           <Text variant="bodySmall" style={styles.muted}>
-            You don’t have a cookbook yet. We’ll make one called “{DEFAULT_BOOK_TITLE}”.
+            {t('import.book.none', { title: defaultTitle })}
           </Text>
           <Button
-            label="Create cookbook"
+            label={t('import.book.create')}
             variant="outline"
             onPress={handleCreate}
             isLoading={isCreating}
@@ -54,24 +58,16 @@ export function BookPicker({ selectedBookId, onSelect, error }: BookPickerProps)
         </View>
       ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-          {books.map((book) => {
-            const selected = book.id === selectedBookId;
-            return (
-              <Pressable
-                key={book.id}
-                onPress={() => onSelect(book.id)}
-                style={[styles.chip, selected && styles.chipSelected]}
-                accessibilityRole="radio"
-                accessibilityState={{ selected }}
-                accessibilityLabel={`Save to ${book.title}`}
-                testID={`book-picker-${book.id}`}
-              >
-                <Text variant="bodySmall" style={[styles.chipText, selected && styles.chipTextSelected]}>
-                  {book.title}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {books.map((book) => (
+            <Chip
+              key={book.id}
+              label={book.title}
+              selected={book.id === selectedBookId}
+              onPress={() => onSelect(book.id)}
+              accessibilityLabel={t('import.book.saveTo', { title: book.title })}
+              testID={`book-picker-${book.id}`}
+            />
+          ))}
         </ScrollView>
       )}
       {error || createError ? (
@@ -83,7 +79,7 @@ export function BookPicker({ selectedBookId, onSelect, error }: BookPickerProps)
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((Colors) => ({
   block: {
     marginBottom: Typography.spacing.md,
   },
@@ -106,28 +102,8 @@ const styles = StyleSheet.create({
     gap: Typography.spacing.sm,
     paddingVertical: 2,
   },
-  chip: {
-    minHeight: Typography.minTap,
-    justifyContent: 'center',
-    paddingHorizontal: Typography.spacing.md,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
-  },
-  chipSelected: {
-    backgroundColor: Colors.accent,
-    borderColor: Colors.accent,
-  },
-  chipText: {
-    color: Colors.ink,
-  },
-  chipTextSelected: {
-    color: Colors.paper,
-    fontWeight: '700',
-  },
   error: {
     color: Colors.error,
     marginTop: Typography.spacing.xs,
   },
-});
+}));

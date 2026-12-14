@@ -1,8 +1,10 @@
+import { BackLink } from '@/components/ui/BackLink';
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Text } from '@/components/ui/Text';
-import { Colors, Typography } from '@/theme';
+import { Typography, themedStyles } from '@/theme';
+import { useTranslation } from 'react-i18next';
 
 export interface ImportHeaderProps {
   kicker: string;
@@ -12,26 +14,14 @@ export interface ImportHeaderProps {
 }
 
 /** Back link plus heading shared by the import screens. */
-export function ImportHeader({ kicker, title, subtitle, backLabel = '← Back' }: ImportHeaderProps) {
+export function ImportHeader({ kicker, title, subtitle, backLabel }: ImportHeaderProps) {
   const router = useRouter();
+  const { t } = useTranslation();
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   return (
     <View style={styles.wrapper}>
-      <Pressable
-        onPress={goBack}
-        style={styles.back}
-        accessibilityRole="button"
-        accessibilityLabel="Go back"
-        testID="import-back"
-      >
-        <Text variant="bodyMedium" style={styles.backText}>
-          {backLabel}
-        </Text>
-      </Pressable>
-      <Text variant="caption" style={styles.kicker}>
-        {kicker}
-      </Text>
+      <BackLink onPress={goBack} label={backLabel ?? t('import.back')} accessibilityLabel={t('import.backLabel')} testID="import-back" />
       <Text variant="h2" style={styles.title} accessibilityRole="header">
         {title}
       </Text>
@@ -44,7 +34,7 @@ export function ImportHeader({ kicker, title, subtitle, backLabel = '← Back' }
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((Colors) => ({
   wrapper: {
     marginBottom: Typography.spacing.lg,
   },
@@ -58,11 +48,6 @@ const styles = StyleSheet.create({
     color: Colors.accent,
     fontWeight: '700',
   },
-  kicker: {
-    color: Colors.accent,
-    letterSpacing: 1.5,
-    marginBottom: 4,
-  },
   title: {
     color: Colors.ink,
   },
@@ -70,4 +55,4 @@ const styles = StyleSheet.create({
     color: Colors.muted,
     marginTop: Typography.spacing.xs,
   },
-});
+}));

@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Book } from '@/shared/types';
+import { Book, type Bookmark } from '@/shared/types';
 import { bookService, CreateBookInput, UpdateBookInput } from '../services/bookService';
 import { useAuth } from '@/features/auth';
 
@@ -71,8 +71,68 @@ export function useBooks() {
     [queryClient, queryKey]
   );
 
+  /** Hearts a cookbook straight away, and undoes it if saving fails. */
+  const toggleFavorite = useCallback(
+    async (id: string) => {
+      const books = queryClient.getQueryData<Book[]>(queryKey) ?? [];
+      const next = !books.find((book) => book.id === id)?.isFavorite;
+      const apply = (value: boolean) => {
+        queryClient.setQueryData<Book[]>(queryKey, (previous) =>
+          previous?.map((book) => (book.id === id ? { ...book, isFavorite: value } : book))
+        );
+        queryClient.setQueryData<Book | null>(bookQueryKey(id), (previous) =>
+          previous ? { ...previous, isFavorite: value } : previous
+        );
+      };
+      apply(next);
+      const result = await bookService.setFavorite(id, next);
+      if (result.error) apply(!next);
+      return result;
+    },
+    [queryClient, queryKey]
+  );
+
+  /** Moves the ribbon straight away (null takes it out), and undoes it if saving fails. */
+  const setBookmark = useCallback(
+    async (id: string, bookmark: Bookmark | null) => {
+      const before = queryClient.getQueryData<Book | null>(bookQueryKey(id)) ??
+        queryClient.getQueryData<Book[]>(queryKey)?.find((book) => book.id === id);
+      const apply = (value: Bookmark | undefined) => {
+        queryClient.setQueryData<Book[]>(queryKey, (previous) =>
+          previous?.map((book) => (book.id === id ? { ...book, bookmark: value } : book))
+        );
+        queryClient.setQueryData<Book | null>(bookQueryKey(id), (previous) =>
+          previous ? { ...previous, bookmark: value } : previous
+        );
+      };
+      apply(bookmark ?? undefined);
+      const result = await bookService.setBookmark(id, bookmark);
+      if (result.error) apply(before?.bookmark);
+      return result;
+    },
+    [queryClient, queryKey]
+  );
+
+  /** Puts the shelf in this order straight away, and saves it. */
+  const saveOrder = useCallback(
+    async (orderedIds: string[]) => {
+      const previous = queryClient.getQueryData<Book[]>(queryKey);
+      const positions = new Map(orderedIds.map((id, index) => [id, index]));
+      queryClient.setQueryData<Book[]>(queryKey, (books) =>
+        books?.map((book) => (positions.has(book.id) ? { ...book, position: positions.get(book.id) } : book))
+      );
+      const result = await bookService.saveOrder(orderedIds);
+      if (result.error && previous) queryClient.setQueryData(queryKey, previous);
+      return result;
+    },
+    [queryClient, queryKey]
+  );
+
   return {
     books: query.data ?? [],
+    toggleFavorite,
+    setBookmark,
+    saveOrder,
     isLoading: query.isLoading,
     error: (query.error as Error | null) ?? null,
     fetchBooks,

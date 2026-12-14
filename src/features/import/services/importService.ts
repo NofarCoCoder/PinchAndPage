@@ -2,13 +2,14 @@ import { FunctionsFetchError, FunctionsHttpError, FunctionsRelayError } from '@s
 import { parseStorageUrl, supabase, uploadMedia } from '@/lib/supabase';
 import { RecipeDraftSchema, type RecipeDraft } from '@/shared/types';
 import { compressImage, type PickedMedia } from '@/features/media';
+import i18n, { translateMessage } from '@/i18n';
 
 /** Pages of one recipe that can be read in a single import. Matches the import-photo function. */
 export const MAX_IMPORT_PAGES = 5;
 /** Recipe text is small; a larger edge keeps handwriting readable. */
 const IMPORT_IMAGE_MAX_DIMENSION = 2000;
 
-export type ImportMethod = 'structured' | 'caption' | 'ai' | 'manual';
+export type ImportMethod = 'structured' | 'caption' | 'ai' | 'text' | 'video' | 'manual';
 
 export interface ImportResult {
   draft: RecipeDraft;
@@ -26,9 +27,13 @@ export class ImportError extends Error {
   }
 }
 
-const FALLBACK_MESSAGES: Record<string, string> = {
-  offline: 'You seem to be offline. Connect to the internet and try again.',
-  internal: 'Something went wrong while importing. Please try again.',
+const FALLBACK_MESSAGES = {
+  get offline() {
+    return i18n.t('client.offline');
+  },
+  get internal() {
+    return i18n.t('server.internal');
+  },
 };
 
 /** Turns whatever `functions.invoke` returned as an error into an ImportError. */
@@ -38,12 +43,15 @@ export async function toImportError(error: unknown): Promise<ImportError> {
     const response = error.context as Response | undefined;
     try {
       const body = await response?.json();
-      if (body?.error?.message) return new ImportError(body.error.code ?? 'internal', body.error.message);
+      // The server answers in English; show it in the app's language when we know it.
+      if (body?.error?.message) {
+        return new ImportError(body.error.code ?? 'internal', translateMessage(body.error.message));
+      }
     } catch {
       // Not JSON (for example a gateway error page); fall through.
     }
     if (response?.status === 401) {
-      return new ImportError('unauthorized', 'Your session has expired. Please sign in again.');
+      return new ImportError('unauthorized', i18n.t('server.sessionExpired'));
     }
     return new ImportError('internal', FALLBACK_MESSAGES.internal);
   }
@@ -57,7 +65,7 @@ function parseResult(data: unknown, fallbackMethod: ImportMethod): ImportResult 
   const payload = (data ?? {}) as { draft?: unknown; method?: ImportMethod };
   const parsed = RecipeDraftSchema.safeParse(payload.draft);
   if (!parsed.success) {
-    throw new ImportError('internal', 'The recipe came back in an unexpected shape. Please try again.');
+    throw new ImportError('internal', i18n.t('client.badShape'));
   }
   return { draft: parsed.data, method: payload.method ?? fallbackMethod };
 }
@@ -67,11 +75,25 @@ export const importService = {
   async fromLink(url: string): Promise<ImportResult> {
     const trimmed = url.trim();
     if (!/^https?:\/\/\S+$/i.test(trimmed)) {
-      throw new ImportError('invalid_url', 'Paste a full web link that starts with http:// or https://.');
+      throw new ImportError('invalid_url', i18n.t('client.invalidUrl'));
     }
     const { data, error } = await supabase.functions.invoke('import-link', { body: { url: trimmed } });
     if (error) throw await toImportError(error);
     return parseResult(data, 'structured');
+  },
+
+  /**
+   * Splits a pasted recipe into title, ingredients and steps (AI on the server,
+   * with a heading-based fallback). The review screen shows the result first.
+   */
+  async fromText(text: string): Promise<ImportResult> {
+    const trimmed = text.trim();
+    if (trimmed.length < 20) {
+      throw new ImportError('text_too_short', i18n.t('import.text.tooShort'));
+    }
+    const { data, error } = await supabase.functions.invoke('import-text', { body: { text: trimmed } });
+    if (error) throw await toImportError(error);
+    return { ...parseResult(data, 'ai'), method: 'text' };
   },
 
   /**
@@ -82,9 +104,9 @@ export const importService = {
     photos: PickedMedia[],
     onProgress?: (stage: 'uploading' | 'reading', progress: number) => void
   ): Promise<ImportResult> {
-    if (photos.length === 0) throw new ImportError('no_photos', 'Add at least one photo of the recipe.');
+    if (photos.length === 0) throw new ImportError('no_photos', i18n.t('server.noPhotos'));
     if (photos.length > MAX_IMPORT_PAGES) {
-      throw new ImportError('too_many_photos', `Use at most ${MAX_IMPORT_PAGES} photos for one recipe.`);
+      throw new ImportError('too_many_photos', i18n.t('server.tooManyPhotos'));
     }
 
     const paths: string[] = [];
@@ -103,5 +125,30 @@ export const importService = {
     const { data, error } = await supabase.functions.invoke('import-photo', { body: { paths } });
     if (error) throw await toImportError(error);
     return parseResult(data, 'ai');
+  },
+
+  /**
+   * Uploads one saved video (a TikTok, a Reel, a phone recording) to the private
+   * import-temp bucket; the import-video function watches it, listens to it, and
+   * deletes it afterwards.
+   */
+  async fromVideo(
+    video: PickedMedia,
+    caption?: string,
+    onProgress?: (stage: 'uploading' | 'reading', progress: number) => void
+  ): Promise<ImportResult> {
+    const url = await uploadMedia(video.uri, 'video', 'import-temp', {
+      mimeType: video.mimeType ?? 'video/mp4',
+      onProgress: (fraction) => onProgress?.('uploading', fraction),
+    });
+    const location = parseStorageUrl(url);
+    if (!location) throw new ImportError('internal', FALLBACK_MESSAGES.internal);
+
+    onProgress?.('reading', 0);
+    const { data, error } = await supabase.functions.invoke('import-video', {
+      body: { path: location.path, ...(caption?.trim() ? { caption: caption.trim() } : {}) },
+    });
+    if (error) throw await toImportError(error);
+    return { ...parseResult(data, 'video'), method: 'video' };
   },
 };

@@ -20,7 +20,10 @@ const TOTAL_BUDGET_MS = 115_000;
 /** Answers that mean "try another model" rather than "this request is wrong". */
 const RETRYABLE_STATUS = new Set([404, 429, 500, 502, 503, 504]);
 
-type Part = { text: string } | { inlineData: { mimeType: string; data: string } };
+type Part =
+  | { text: string }
+  | { inlineData: { mimeType: string; data: string } }
+  | { fileData: { mimeType: string; fileUri: string } };
 
 export function geminiModels(override?: string[]): string[] {
   if (override?.length) return override;
@@ -36,6 +39,9 @@ export async function extractWithGemini(apiKey: string, input: AiInput): Promise
   if (input.text) parts.push({ text: input.text });
   for (const image of input.images ?? []) {
     parts.push({ inlineData: { mimeType: image.mimeType, data: image.base64 } });
+  }
+  for (const file of input.files ?? []) {
+    parts.push({ fileData: { mimeType: file.mimeType, fileUri: file.uri } });
   }
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
@@ -87,4 +93,87 @@ export async function extractWithGemini(apiKey: string, input: AiInput): Promise
     return parseAiJson(text);
   }
   throw lastError;
+}
+
+// ---------------------------------------------------------------------------
+// Videos go through the Gemini Files API: upload, wait until processed, read, delete.
+
+const FILES_API = 'https://generativelanguage.googleapis.com';
+const PROCESSING_TIMEOUT_MS = 60_000;
+
+export interface GeminiFile {
+  name: string;
+  uri: string;
+  mimeType: string;
+}
+
+/** Streams a video to Gemini and waits until it is ready to be read. */
+export async function uploadGeminiFile(
+  apiKey: string,
+  body: BodyInit,
+  size: number,
+  mimeType: string,
+  displayName: string
+): Promise<GeminiFile> {
+  const start = await fetch(`${FILES_API}/upload/v1beta/files`, {
+    method: 'POST',
+    headers: {
+      'x-goog-api-key': apiKey,
+      'X-Goog-Upload-Protocol': 'resumable',
+      'X-Goog-Upload-Command': 'start',
+      'X-Goog-Upload-Header-Content-Length': String(size),
+      'X-Goog-Upload-Header-Content-Type': mimeType,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ file: { display_name: displayName } }),
+  });
+  const uploadUrl = start.headers.get('x-goog-upload-url');
+  await start.body?.cancel();
+  if (!start.ok || !uploadUrl) {
+    console.error('gemini file upload start failed', start.status);
+    throw new HttpError(502, 'ai_failed', 'We could not read this video right now. Please try again.');
+  }
+
+  const upload = await fetch(uploadUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Length': String(size),
+      'X-Goog-Upload-Offset': '0',
+      'X-Goog-Upload-Command': 'upload, finalize',
+    },
+    body,
+    // Needed to stream a request body in Deno.
+    ...({ duplex: 'half' } as Record<string, unknown>),
+  });
+  if (!upload.ok) {
+    console.error('gemini file upload failed', upload.status, (await upload.text()).slice(0, 300));
+    throw new HttpError(502, 'ai_failed', 'We could not read this video right now. Please try again.');
+  }
+  let file = (await upload.json())?.file as { name: string; uri: string; mimeType?: string; state?: string };
+
+  const started = Date.now();
+  while (file?.state === 'PROCESSING') {
+    if (Date.now() - started > PROCESSING_TIMEOUT_MS) {
+      await deleteGeminiFile(apiKey, file.name);
+      throw new HttpError(504, 'ai_timeout', 'Reading this video took too long. Try a shorter video.');
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    const check = await fetch(`${FILES_API}/v1beta/${file.name}`, { headers: { 'x-goog-api-key': apiKey } });
+    if (!check.ok) break;
+    file = await check.json();
+  }
+  if (!file?.uri || file.state === 'FAILED') {
+    if (file?.name) await deleteGeminiFile(apiKey, file.name);
+    throw new HttpError(422, 'video_unreadable', 'We couldn’t open that video. Try another one.');
+  }
+  return { name: file.name, uri: file.uri, mimeType: file.mimeType ?? mimeType };
+}
+
+export async function deleteGeminiFile(apiKey: string, name: string): Promise<void> {
+  try {
+    const response = await fetch(`${FILES_API}/v1beta/${name}`, { method: 'DELETE', headers: { 'x-goog-api-key': apiKey } });
+    await response.body?.cancel();
+  } catch {
+    // Gemini deletes uploaded files by itself after 48 hours.
+  }
 }

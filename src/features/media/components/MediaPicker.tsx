@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, ActivityIndicator, Platform } from 'react-native';
+import { View, ActivityIndicator, Platform } from 'react-native';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
-import { Colors, Typography } from '@/theme';
+import { Colors, Typography, themedStyles } from '@/theme';
 import { MEDIA_LIMITS, formatFileSize } from '../constants';
+import { useTranslation } from 'react-i18next';
+import { translateMessage } from '@/i18n';
 import {
   pickImageFromLibrary,
   pickVideoFromLibrary,
@@ -30,8 +32,9 @@ export function MediaPicker({
   folder,
   onUploaded,
   allowVideo = true,
-  label = 'Photos & video',
+  label,
 }: MediaPickerProps) {
+  const { t } = useTranslation();
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,7 +54,7 @@ export function MediaPicker({
 
       setStatus({
         phase: 'preparing',
-        label: picked.kind === 'image' ? 'Preparing photo...' : 'Preparing video...',
+        label: picked.kind === 'image' ? t('media.preparingPhoto') : t('media.preparingVideo'),
       });
       const url = await prepareAndUpload(picked, folder, (progress) =>
         setStatus({ phase: 'uploading', progress })
@@ -60,7 +63,7 @@ export function MediaPicker({
       setStatus(null);
     } catch (err) {
       setStatus(null);
-      setError(err instanceof Error ? err.message : 'Upload failed. Please try again.');
+      setError(err instanceof Error ? translateMessage(err.message) : t('media.uploadFailed'));
     }
   };
 
@@ -69,29 +72,29 @@ export function MediaPicker({
   return (
     <View style={styles.container}>
       <Text variant="bodySmall" style={styles.label}>
-        {label}
+        {label ?? t('media.label')}
       </Text>
 
       <View style={styles.buttonRow}>
         <Button
-          label="Photo library"
+          label={t('media.photoLibrary')}
           variant="outline"
-          onPress={() => runPicker(pickImageFromLibrary, 'Opening library...')}
+          onPress={() => runPicker(pickImageFromLibrary, t('media.openingLibrary'))}
           disabled={busy}
           style={styles.pickerButton}
           textStyle={styles.pickerButtonText}
-          accessibilityLabel="Choose a photo from your library"
+          accessibilityLabel={t('media.photoLibraryLabel')}
           testID="media-pick-photo"
         />
         {canUseCamera ? (
           <Button
-            label="Take photo"
+            label={t('media.takePhoto')}
             variant="outline"
-            onPress={() => runPicker(takePhotoWithCamera, 'Opening camera...')}
+            onPress={() => runPicker(takePhotoWithCamera, t('media.openingCamera'))}
             disabled={busy}
             style={styles.pickerButton}
             textStyle={styles.pickerButtonText}
-            accessibilityLabel="Take a photo with the camera"
+            accessibilityLabel={t('media.takePhotoLabel')}
           />
         ) : null}
       </View>
@@ -99,23 +102,23 @@ export function MediaPicker({
       {allowVideo ? (
         <View style={[styles.buttonRow, styles.secondRow]}>
           <Button
-            label="Video library"
+            label={t('media.videoLibrary')}
             variant="outline"
-            onPress={() => runPicker(pickVideoFromLibrary, 'Opening library...')}
+            onPress={() => runPicker(pickVideoFromLibrary, t('media.openingLibrary'))}
             disabled={busy}
             style={styles.pickerButton}
             textStyle={styles.pickerButtonText}
-            accessibilityLabel="Choose a video from your library"
+            accessibilityLabel={t('media.videoLibraryLabel')}
           />
           {canUseCamera ? (
             <Button
-              label="Record video"
+              label={t('media.recordVideo')}
               variant="outline"
-              onPress={() => runPicker(recordVideoWithCamera, 'Opening camera...')}
+              onPress={() => runPicker(recordVideoWithCamera, t('media.openingCamera'))}
               disabled={busy}
               style={styles.pickerButton}
               textStyle={styles.pickerButtonText}
-              accessibilityLabel="Record a video with the camera"
+              accessibilityLabel={t('media.recordVideoLabel')}
             />
           ) : null}
         </View>
@@ -133,7 +136,7 @@ export function MediaPicker({
                 <View style={[styles.progressFill, { width: `${percent}%` }]} />
               </View>
               <Text variant="caption" style={styles.statusText}>
-                Uploading… {percent}%
+                {t('media.uploading', { percent })}
               </Text>
             </>
           ) : (
@@ -155,16 +158,17 @@ export function MediaPicker({
 
       <Text variant="caption" style={styles.hint}>
         {allowVideo
-          ? `Photos are resized before upload. Videos can be up to ${Math.round(
-              MEDIA_LIMITS.videoMaxDurationMs / 60000
-            )} minutes and ${formatFileSize(MEDIA_LIMITS.videoMaxBytes)}.`
-          : 'Photos are resized before upload.'}
+          ? t('media.hintVideo', {
+              minutes: Math.round(MEDIA_LIMITS.videoMaxDurationMs / 60000),
+              size: formatFileSize(MEDIA_LIMITS.videoMaxBytes),
+            })
+          : t('media.hintPhoto')}
       </Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((Colors) => ({
   container: {
     marginBottom: Typography.spacing.md,
   },
@@ -218,4 +222,4 @@ const styles = StyleSheet.create({
     color: Colors.muted,
     marginTop: 6,
   },
-});
+}));

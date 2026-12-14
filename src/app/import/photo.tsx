@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
-import { Colors, Typography } from '@/theme';
+import { Typography, themedStyles, wash } from '@/theme';
 import { ImportHeader } from '@/features/import/components/ImportHeader';
 import { ImportError, MAX_IMPORT_PAGES, importDraftStore, importService } from '@/features/import';
 import { pickImagesFromLibrary, takePhotoWithCamera, type PickedMedia } from '@/features/media';
 import { OfflineBanner } from '@/features/cooking';
+import { useTranslation } from 'react-i18next';
+import { translateMessage } from '@/i18n';
 
 type Stage = 'idle' | 'uploading' | 'reading';
 
@@ -17,6 +19,7 @@ export default function ImportPhotoScreen() {
   const router = useRouter();
   const { bookId } = useLocalSearchParams<{ bookId?: string }>();
   // Photos shared from another app arrive through the draft store.
+  const { t } = useTranslation();
   const [pages, setPages] = useState<PickedMedia[]>(() => importDraftStore.peekSharedPhotos());
   useEffect(() => importDraftStore.clearSharedPhotos(), []);
   const [stage, setStage] = useState<Stage>('idle');
@@ -35,7 +38,7 @@ export default function ImportPhotoScreen() {
     try {
       addPages(await pickImagesFromLibrary(remaining));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not open your photos.');
+      setError(caught instanceof Error ? translateMessage(caught.message) : t('import.photo.openPhotosFailed'));
     }
   };
 
@@ -44,7 +47,7 @@ export default function ImportPhotoScreen() {
       const photo = await takePhotoWithCamera();
       if (photo) addPages([photo]);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not open the camera.');
+      setError(caught instanceof Error ? translateMessage(caught.message) : t('import.photo.openCameraFailed'));
     }
   };
 
@@ -70,7 +73,7 @@ export default function ImportPhotoScreen() {
       importDraftStore.set({ draft: { ...draft, sourceType: 'photo' }, method, bookId });
       router.replace({ pathname: '/import/review', params: bookId ? { bookId } : {} });
     } catch (caught) {
-      setError(caught instanceof ImportError || caught instanceof Error ? caught.message : 'Something went wrong. Please try again.');
+      setError(caught instanceof ImportError || caught instanceof Error ? translateMessage(caught.message) : t('import.genericError'));
     } finally {
       setStage('idle');
     }
@@ -79,31 +82,31 @@ export default function ImportPhotoScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container}>
-        <OfflineBanner message="Offline — reading photos needs a connection." />
+        <OfflineBanner message={t('import.photo.offline')} />
         <ImportHeader
-          kicker="IMPORT FROM PHOTOS"
-          title="Photograph the recipe"
-          subtitle={`Add each page in order, up to ${MAX_IMPORT_PAGES}. Flat, bright, close-up photos read best. The photos are deleted once they’ve been read.`}
+          kicker={t('import.photo.kicker')}
+          title={t('import.photo.title')}
+          subtitle={t('import.photo.subtitle', { count: MAX_IMPORT_PAGES })}
         />
 
         {pages.length > 0 ? (
           <View style={styles.pages} testID="import-pages">
             {pages.map((page, index) => (
               <View key={`${page.uri}-${index}`} style={styles.page}>
-                <Image source={{ uri: page.uri }} style={styles.thumb} contentFit="cover" accessibilityLabel={`Page ${index + 1}`} />
+                <Image source={{ uri: page.uri }} style={styles.thumb} contentFit="cover" accessibilityLabel={t('import.photo.page', { number: index + 1 })} />
                 <Text variant="caption" style={styles.pageLabel}>
-                  Page {index + 1}
+                  {t('import.photo.page', { number: index + 1 })}
                 </Text>
                 <View style={styles.pageActions}>
                   {pages.length > 1 ? (
                     <>
-                      <PageAction label="↑" a11y={`Move page ${index + 1} earlier`} onPress={() => movePage(index, -1)} disabled={busy || index === 0} />
-                      <PageAction label="↓" a11y={`Move page ${index + 1} later`} onPress={() => movePage(index, 1)} disabled={busy || index === pages.length - 1} />
+                      <PageAction label="↑" a11y={t('import.photo.moveEarlier', { number: index + 1 })} onPress={() => movePage(index, -1)} disabled={busy || index === 0} />
+                      <PageAction label="↓" a11y={t('import.photo.moveLater', { number: index + 1 })} onPress={() => movePage(index, 1)} disabled={busy || index === pages.length - 1} />
                     </>
                   ) : null}
                   <PageAction
                     label="×"
-                    a11y={`Remove page ${index + 1}`}
+                    a11y={t('import.photo.remove', { number: index + 1 })}
                     onPress={() => setPages((previous) => previous.filter((_, i) => i !== index))}
                     disabled={busy}
                   />
@@ -115,19 +118,19 @@ export default function ImportPhotoScreen() {
           <View style={styles.empty}>
             <Text style={styles.emptyGlyph}>📖</Text>
             <Text variant="bodySmall" style={styles.muted}>
-              No pages yet.
+              {t('import.photo.noPages')}
             </Text>
           </View>
         )}
 
         {remaining > 0 ? (
           <View style={styles.addRow}>
-            <Button label="Take photo" variant="outline" onPress={takePhoto} disabled={busy} style={styles.addButton} />
-            <Button label="Choose photos" variant="outline" onPress={choosePhotos} disabled={busy} style={styles.addButton} />
+            <Button label={t('import.photo.take')} variant="outline" onPress={takePhoto} disabled={busy} style={styles.addButton} />
+            <Button label={t('import.photo.choose')} variant="outline" onPress={choosePhotos} disabled={busy} style={styles.addButton} />
           </View>
         ) : (
           <Text variant="caption" style={styles.muted}>
-            That’s the most pages one recipe can have.
+            {t('import.photo.max')}
           </Text>
         )}
 
@@ -142,7 +145,7 @@ export default function ImportPhotoScreen() {
         {busy ? (
           <View style={styles.progressBlock} accessibilityLiveRegion="polite">
             <Text variant="bodySmall" style={styles.muted}>
-              {stage === 'uploading' ? `Uploading photos… ${Math.round(progress * 100)}%` : 'Reading the recipe… this can take a minute or two.'}
+              {stage === 'uploading' ? t('import.photo.uploading', { percent: Math.round(progress * 100) }) : t('import.photo.reading')}
             </Text>
             <View style={styles.track}>
               <View style={[styles.fill, { width: `${stage === 'reading' ? 100 : Math.round(progress * 100)}%` }]} />
@@ -151,7 +154,7 @@ export default function ImportPhotoScreen() {
         ) : null}
 
         <Button
-          label={pages.length > 1 ? `Read ${pages.length} pages` : 'Read recipe'}
+          label={pages.length > 1 ? t('import.photo.readPages', { count: pages.length }) : t('import.photo.read')}
           onPress={readRecipe}
           disabled={busy || pages.length === 0}
           isLoading={busy}
@@ -177,8 +180,8 @@ function PageAction({ label, a11y, onPress, disabled }: { label: string; a11y: s
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Colors.paper },
+const styles = themedStyles((Colors) => ({
+  safeArea: { flex: 1, backgroundColor: Colors.paper, ...wash(Colors) },
   container: { padding: Typography.spacing.lg, maxWidth: 640, width: '100%', alignSelf: 'center' },
   pages: { flexDirection: 'row', flexWrap: 'wrap', gap: Typography.spacing.md, marginBottom: Typography.spacing.md },
   page: { width: 132, alignItems: 'center' },
@@ -214,4 +217,4 @@ const styles = StyleSheet.create({
   track: { height: 6, borderRadius: 3, backgroundColor: Colors.surface, marginTop: Typography.spacing.xs, overflow: 'hidden' },
   fill: { height: 6, backgroundColor: Colors.accent },
   submit: { marginTop: Typography.spacing.lg },
-});
+}));

@@ -7,7 +7,8 @@ const css = fs.readFileSync(path.join(__dirname, '../../global.css'), 'utf8');
 const kebab = (name: string) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
 describe('design tokens', () => {
-  it.each(Object.entries(Colors))('Tailwind --color-%s matches src/theme', (name, value) => {
+  // rgba helpers (fills, the translucent bar) have no Tailwind class.
+  it.each(Object.entries(Colors).filter(([, value]) => value.startsWith('#')))('Tailwind --color-%s matches src/theme', (name, value) => {
     const match = new RegExp(`--color-${kebab(name)}:\\s*(#[0-9a-fA-F]{6})`).exec(css);
     expect(match?.[1].toLowerCase()).toBe(value.toLowerCase());
   });

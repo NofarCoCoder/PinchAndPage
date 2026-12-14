@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <!-- Open the connections for the app's data and the sign-in photo early. -->
+    <link rel="preconnect" href="https://ducjoeexdqdqjgnkhvqs.supabase.co" crossorigin />
+    <link rel="preconnect" href="https://images.unsplash.com" />
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
+    <title>%WEB_TITLE%</title>
+    <!-- Add to Home Screen: the icon, and opening full screen like an app. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Pinch &amp; Page" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>You need to turn on JavaScript to use Pinch &amp; Page.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

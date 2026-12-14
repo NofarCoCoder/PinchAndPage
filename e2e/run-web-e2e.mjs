@@ -34,7 +34,10 @@ if (build.status !== 0) process.exit(build.status ?? 1);
 
 const children = [
   spawn('node', ['e2e/mock-supabase.mjs', String(MOCK_PORT)], { env, stdio: 'inherit' }),
-  spawn('npx', ['expo', 'serve', 'dist-e2e', '--port', String(APP_PORT)], { env, stdio: 'ignore' }),
+  spawn('node', ['e2e/static-server.mjs', 'dist-e2e', String(APP_PORT)], {
+    env: { ...env, SUPABASE_HOST: `localhost:${MOCK_PORT}` },
+    stdio: 'ignore',
+  }),
 ];
 const stop = () => children.forEach((child) => child.kill());
 process.on('exit', stop);

@@ -1,19 +1,24 @@
 import React, { useMemo } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Text } from '@/components/ui/Text';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { displayRecipeTime } from '@/lib/time';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Colors, Typography } from '@/theme';
+import { Colors, Typography, themedStyles } from '@/theme';
 import { useBooks } from '@/features/books';
-import { useFavoriteRecipes } from '@/features/recipes';
+import { TagList, useFavoriteRecipes } from '@/features/recipes';
 import { OfflineBanner } from '@/features/cooking';
+import { useTranslation } from 'react-i18next';
 
 export default function FavoritesScreen() {
   const router = useRouter();
   const { recipes, isLoading } = useFavoriteRecipes();
   const { books } = useBooks();
+  const { t } = useTranslation();
 
   const bookTitles = useMemo(
     () => new Map(books.map((book) => [book.id, book.title])),
@@ -21,30 +26,29 @@ export default function FavoritesScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
       <ScrollView contentContainerStyle={styles.container}>
-        <OfflineBanner message="Offline — showing your saved favorites." />
+        <OfflineBanner message={t('favorites.offline')} />
         <View style={styles.header}>
-          <Text variant="caption" style={styles.kicker}>BOOKMARKS</Text>
-          <Text variant="h1" style={styles.title}>Favorites</Text>
+          <Text variant="h1" style={styles.title}>{t('favorites.title')}</Text>
           <Text variant="bodyMedium" style={styles.subtitle}>
-            Recipes you reach for again and again.
+            {t('favorites.subtitle')}
           </Text>
         </View>
 
         {isLoading ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="small" color={Colors.accent} />
-            <Text variant="bodySmall" style={styles.loadingText}>Gathering favorites...</Text>
+            <Text variant="bodySmall" style={styles.loadingText}>{t('favorites.loading')}</Text>
           </View>
         ) : recipes.length === 0 ? (
           <Card style={styles.emptyCard}>
-            <Text variant="h3" style={styles.emptyTitle}>No Favorites Yet</Text>
+            <Text variant="h3" style={styles.emptyTitle}>{t('favorites.emptyTitle')}</Text>
             <Text variant="bodyMedium" style={styles.emptySubtitle}>
-              Tap the star on any recipe to keep it within easy reach.
+              {t('favorites.emptyText')}
             </Text>
             <Button
-              label="Browse the Library"
+              label={t('favorites.browse')}
               variant="outline"
               onPress={() => router.push('/' as any)}
             />
@@ -52,41 +56,42 @@ export default function FavoritesScreen() {
         ) : (
           <View style={styles.list}>
             {recipes.map((recipe) => (
-              <Pressable
+              <PressableScale
                 key={recipe.id}
                 onPress={() => router.push(`/recipes/${recipe.id}` as any)}
-                style={({ pressed }) => [styles.cardPressable, pressed && styles.cardPressed]}
+                style={styles.cardPressable}
                 accessibilityRole="button"
-                accessibilityLabel={`Open favorite recipe ${recipe.title}`}
+                accessibilityLabel={t('favorites.open', { title: recipe.title })}
               >
                 <Card style={styles.card}>
                   <View style={styles.cardHeader}>
                     <Text variant="h3" style={styles.cardTitle}>
                       {recipe.title}
                     </Text>
-                    <Text style={styles.star}>★</Text>
+                    <Ionicons name="heart" size={22} color={Colors.accent} />
                   </View>
                   <View style={styles.cardMetaRow}>
                     <Text variant="caption" style={styles.bookLabel}>
-                      {bookTitles.get(recipe.bookId) ?? 'Cookbook'}
+                      {bookTitles.get(recipe.bookId) ?? t('common.cookbook')}
                     </Text>
                     {recipe.prepTime ? (
                       <View style={styles.badge}>
                         <Text variant="caption" style={styles.badgeText}>
-                          {recipe.prepTime}
+                          {displayRecipeTime(recipe.prepTime, t)}
                         </Text>
                       </View>
                     ) : null}
                     {recipe.difficulty ? (
                       <View style={styles.badge}>
                         <Text variant="caption" style={styles.badgeText}>
-                          {recipe.difficulty}
+                          {t(`difficulty.${recipe.difficulty}`)}
                         </Text>
                       </View>
                     ) : null}
                   </View>
+                  <TagList tags={recipe.tags ?? []} limit={4} style={styles.tags} />
                 </Card>
-              </Pressable>
+              </PressableScale>
             ))}
           </View>
         )}
@@ -95,10 +100,13 @@ export default function FavoritesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((Colors) => ({
+  tags: {
+    marginTop: Typography.spacing.sm,
+  },
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.paper,
+    // The tabs' shared wash shows through.
   },
   container: {
     paddingHorizontal: Typography.spacing.lg,
@@ -107,12 +115,6 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'center',
     marginBottom: Typography.spacing.xl,
-  },
-  kicker: {
-    color: Colors.accent,
-    letterSpacing: 2,
-    fontWeight: '700',
-    marginBottom: Typography.spacing.xs,
   },
   title: {
     color: Colors.ink,
@@ -150,9 +152,6 @@ const styles = StyleSheet.create({
   cardPressable: {
     borderRadius: 12,
   },
-  cardPressed: {
-    opacity: 0.85,
-  },
   card: {
     padding: Typography.spacing.md,
     minHeight: 80,
@@ -168,7 +167,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   star: {
-    color: '#EAB308',
+    color: Colors.star,
     fontSize: 22,
   },
   cardMetaRow: {
@@ -182,7 +181,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   badge: {
-    backgroundColor: '#F5F5F4',
+    backgroundColor: Colors.buttonSecondary,
     borderWidth: 1,
     borderColor: Colors.border,
     borderRadius: 6,
@@ -193,4 +192,4 @@ const styles = StyleSheet.create({
     color: Colors.ink,
     fontWeight: '600',
   },
-});
+}));

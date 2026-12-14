@@ -15,6 +15,7 @@ export interface AuthContextType {
   signUp: (credentials: SignUpCredentials) => Promise<{ error: Error | null }>;
   signInWithOAuth: (provider: OAuthProvider) => Promise<{ error: Error | null }>;
   signOut: () => Promise<{ error: Error | null }>;
+  deleteAccount: () => Promise<{ error: Error | null }>;
   refreshProfile: () => Promise<void>;
 }
 
@@ -153,6 +154,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return result;
   }, []);
 
+  const deleteAccount = useCallback(async () => {
+    setIsLoading(true);
+    const result = await authService.deleteAccount();
+    if (!result.error) {
+      setSession(null);
+      setUser(null);
+      setProfile(null);
+      queryClient.clear();
+    }
+    setIsLoading(false);
+    return result;
+  }, []);
+
   const value = useMemo<AuthContextType>(
     () => ({
       session,
@@ -164,6 +178,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       signUp,
       signInWithOAuth,
       signOut,
+      deleteAccount,
       refreshProfile,
     }),
     [
@@ -176,6 +191,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       signUp,
       signInWithOAuth,
       signOut,
+      deleteAccount,
       refreshProfile,
     ]
   );

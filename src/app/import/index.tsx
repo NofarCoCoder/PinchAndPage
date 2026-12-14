@@ -1,48 +1,75 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Text } from '@/components/ui/Text';
-import { Colors, Typography } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Colors, Typography, themedStyles, wash, glass } from '@/theme';
 import { ImportHeader } from '@/features/import/components/ImportHeader';
-import { importDraftStore } from '@/features/import';
+import { MAX_BULK_PHOTOS, importDraftStore } from '@/features/import';
 import { OfflineBanner } from '@/features/cooking';
+import { useTranslation } from 'react-i18next';
+import { useLayoutDirection } from '@/i18n';
 
 interface Choice {
   key: string;
-  glyph: string;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
   title: string;
   description: string;
   href: Href;
   onBefore?: () => void;
 }
 
-/** "Add a recipe" chooser: from a link, from photos, or typed in by hand. */
+/** "Add a recipe" chooser: from a link, pasted text, photos, or typed in by hand. */
 export default function ImportChooserScreen() {
   const router = useRouter();
   const { bookId } = useLocalSearchParams<{ bookId?: string }>();
   const params = bookId ? { bookId } : {};
+  const { t } = useTranslation();
+  const direction = useLayoutDirection();
 
   const choices: Choice[] = [
     {
       key: 'link',
-      glyph: '🔗',
-      title: 'From a link',
-      description: 'Paste a recipe website or TikTok link. We pull out the ingredients and steps.',
+      icon: 'link-outline',
+      title: t('import.choice.linkTitle'),
+      description: t('import.choice.linkText'),
       href: { pathname: '/import/link', params },
     },
     {
+      key: 'text',
+      icon: 'document-text-outline',
+      title: t('import.choice.textTitle'),
+      description: t('import.choice.textText'),
+      href: { pathname: '/import/text', params },
+    },
+    {
       key: 'photo',
-      glyph: '📷',
-      title: 'From photos',
-      description: 'Snap a cookbook page or a handwritten card (up to 5 pages).',
+      icon: 'camera-outline',
+      title: t('import.choice.photoTitle'),
+      description: t('import.choice.photoText'),
       href: { pathname: '/import/photo', params },
     },
     {
+      key: 'many',
+      icon: 'images-outline',
+      title: t('import.choice.manyTitle'),
+      description: t('import.choice.manyText', { count: MAX_BULK_PHOTOS }),
+      href: { pathname: '/import/many', params },
+    },
+    {
+      key: 'video',
+      icon: 'videocam-outline',
+      title: t('import.choice.videoTitle'),
+      description: t('import.choice.videoText'),
+      href: { pathname: '/import/video', params },
+    },
+    {
       key: 'manual',
-      glyph: '✍️',
-      title: 'Type it in',
-      description: 'Write the recipe yourself.',
+      icon: 'create-outline',
+      title: t('import.choice.manualTitle'),
+      description: t('import.choice.manualText'),
       href: { pathname: '/import/review', params },
       onBefore: () =>
         importDraftStore.set({
@@ -56,25 +83,27 @@ export default function ImportChooserScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container}>
-        <OfflineBanner message="Offline — importing needs a connection. You can still type a recipe once you’re back online." />
+        <OfflineBanner message={t('import.choice.offline')} />
         <ImportHeader
-          kicker="NEW PAGE"
-          title="Add a Recipe"
-          subtitle="Choose how you’d like to bring it in. You’ll check everything before it’s saved."
+          kicker={t('import.choice.kicker')}
+          title={t('import.choice.title')}
+          subtitle={t('import.choice.subtitle')}
         />
         {choices.map((choice) => (
-          <Pressable
+          <PressableScale
             key={choice.key}
             onPress={() => {
               choice.onBefore?.();
               router.push(choice.href);
             }}
-            style={({ pressed }) => [styles.choice, pressed && styles.choicePressed]}
+            style={styles.choice}
             accessibilityRole="button"
             accessibilityLabel={`${choice.title}. ${choice.description}`}
             testID={`import-choice-${choice.key}`}
           >
-            <Text style={styles.glyph}>{choice.glyph}</Text>
+            <View style={styles.iconRing}>
+              <Ionicons name={choice.icon} size={22} color={Colors.onAccent} />
+            </View>
             <View style={styles.choiceText}>
               <Text variant="h3" style={styles.choiceTitle}>
                 {choice.title}
@@ -83,16 +112,16 @@ export default function ImportChooserScreen() {
                 {choice.description}
               </Text>
             </View>
-            <Text style={styles.chevron}>›</Text>
-          </Pressable>
+            <Ionicons name={direction === 'rtl' ? 'chevron-back' : 'chevron-forward'} size={18} color={Colors.muted} />
+          </PressableScale>
         ))}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Colors.paper },
+const styles = themedStyles((Colors, Shadows) => ({
+  safeArea: { flex: 1, backgroundColor: Colors.paper, ...wash(Colors) },
   container: {
     padding: Typography.spacing.lg,
     maxWidth: 640,
@@ -103,17 +132,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Typography.spacing.md,
-    padding: Typography.spacing.lg,
+    padding: Typography.spacing.md,
     marginBottom: Typography.spacing.md,
-    borderRadius: 12,
+    borderRadius: Typography.radius.md,
+    borderCurve: 'continuous',
+    ...glass(Colors),
     borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: '#FFFFFF',
+    borderColor: Colors.glassBorder,
+    boxShadow: Shadows.soft,
   },
-  choicePressed: { opacity: 0.85 },
-  glyph: { fontSize: 28 },
+  // Settings-style icon tiles: a white glyph on a rounded blue square.
+  iconRing: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    borderCurve: 'continuous',
+    backgroundColor: Colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   choiceText: { flex: 1 },
   choiceTitle: { color: Colors.ink, marginBottom: 2 },
   choiceDescription: { color: Colors.muted },
-  chevron: { fontSize: 28, color: Colors.accent },
-});
+}));

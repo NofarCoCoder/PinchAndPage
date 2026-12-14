@@ -1,23 +1,18 @@
 import React, { useState } from 'react';
-import {
-  View,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-  Pressable,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
 import { Button } from '@/components/ui/Button';
-import { Colors, Typography } from '@/theme';
+import { Typography, themedStyles } from '@/theme';
 import { useAuth } from '@/features/auth';
+import { useTranslation } from 'react-i18next';
+import { AuthShell } from '@/features/auth/components/AuthShell';
 
 export default function SignInScreen() {
   const router = useRouter();
   const { signIn, signInWithOAuth } = useAuth();
+  const { t } = useTranslation();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -27,15 +22,15 @@ export default function SignInScreen() {
 
   const validate = (): boolean => {
     if (!email.trim()) {
-      setErrorMessage('Please enter your email address.');
+      setErrorMessage(t('auth.errors.emailRequired'));
       return false;
     }
     if (!email.includes('@') || !email.includes('.')) {
-      setErrorMessage('Please enter a valid email address.');
+      setErrorMessage(t('auth.errors.emailInvalid'));
       return false;
     }
     if (!password) {
-      setErrorMessage('Please enter your password.');
+      setErrorMessage(t('auth.errors.passwordRequired'));
       return false;
     }
     return true;
@@ -50,7 +45,7 @@ export default function SignInScreen() {
     setIsSubmitting(false);
 
     if (error) {
-      setErrorMessage(error.message || 'Unable to sign in. Please verify your credentials.');
+      setErrorMessage(error.message || t('auth.errors.signInFailed'));
     }
   };
 
@@ -61,7 +56,7 @@ export default function SignInScreen() {
     setSocialLoading(null);
 
     if (error) {
-      setErrorMessage(error.message || `Unable to authenticate with ${provider}.`);
+      setErrorMessage(error.message || t('auth.errors.socialFailed'));
     }
   };
 
@@ -70,21 +65,13 @@ export default function SignInScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboardView}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-        >
+    <AuthShell>
           {/* Header */}
           <View style={styles.header}>
-            <Text variant="caption" style={styles.kicker}>THE KITCHEN ARCHIVE</Text>
-            <Text variant="h1" style={styles.title}>Pinch & Page</Text>
+            <Text style={styles.brand}>{t('auth.appName')}</Text>
+            <Text variant="h1" style={styles.title}>{t('auth.signIn.title')}</Text>
             <Text variant="bodyMedium" style={styles.subtitle}>
-              Welcome back to your recipe collection.
+              {t('auth.signIn.subtitle')}
             </Text>
           </View>
 
@@ -99,8 +86,8 @@ export default function SignInScreen() {
             ) : null}
 
             <TextField
-              label="Email Address"
-              placeholder="librarian@archive.org"
+              label={t('auth.emailLabel')}
+              placeholder={t('auth.emailPlaceholder')}
               value={email}
               onChangeText={(text) => {
                 setEmail(text);
@@ -112,7 +99,7 @@ export default function SignInScreen() {
             />
 
             <TextField
-              label="Password"
+              label={t('auth.passwordLabel')}
               placeholder="••••••••"
               value={password}
               onChangeText={(text) => {
@@ -126,7 +113,7 @@ export default function SignInScreen() {
 
             <View style={styles.buttonContainer}>
               <Button
-                label="Sign In"
+                label={t('auth.signIn.submit')}
                 onPress={handleSignIn}
                 isLoading={isSubmitting}
                 disabled={isSubmitting || !!socialLoading}
@@ -136,14 +123,14 @@ export default function SignInScreen() {
             {/* Social Divider */}
             <View style={styles.dividerContainer}>
               <View style={styles.dividerLine} />
-              <Text variant="caption" style={styles.dividerText}>OR SIGN IN WITH</Text>
+              <Text variant="caption" style={styles.dividerText}>{t('auth.signIn.divider')}</Text>
               <View style={styles.dividerLine} />
             </View>
 
             {/* Social Buttons */}
             <View style={styles.socialButtonsGroup}>
               <Button
-                label="Continue with Google"
+                label={t('auth.google')}
                 variant="outline"
                 onPress={() => handleSocialSignIn('google')}
                 isLoading={socialLoading === 'google'}
@@ -156,80 +143,56 @@ export default function SignInScreen() {
           {/* Footer Navigation */}
           <View style={styles.footer}>
             <Text variant="bodySmall" style={styles.footerPrompt}>
-              New to the archive?
+              {t('auth.signIn.newHere')}
             </Text>
             <Pressable
               onPress={navigateToSignUp}
               style={styles.linkButton}
               accessibilityRole="button"
-              accessibilityLabel="Create an account"
+              accessibilityLabel={t('auth.signIn.createAccount')}
             >
               <Text variant="bodyMedium" style={styles.linkText}>
-                Create an Account
+                {t('auth.signIn.createAccount')}
               </Text>
             </Pressable>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    </AuthShell>
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: Colors.paper,
-  },
-  keyboardView: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: Typography.spacing.lg,
-    paddingVertical: Typography.spacing.xl,
-  },
+const styles = themedStyles((Colors) => ({
+  // Compact, so the whole form fits on the screen without scrolling.
   header: {
-    alignItems: 'center',
-    marginBottom: Typography.spacing.xl,
+    marginBottom: Typography.spacing.md,
   },
-  kicker: {
+  brand: {
+    fontFamily: Typography.serif,
+    fontSize: 17,
+    lineHeight: 22,
     color: Colors.accent,
-    letterSpacing: 2,
-    fontWeight: '700',
-    marginBottom: Typography.spacing.xs,
+    marginBottom: 2,
   },
   title: {
     color: Colors.ink,
-    textAlign: 'center',
-    marginBottom: Typography.spacing.xs,
+    fontSize: 28,
+    lineHeight: 34,
+    marginBottom: 2,
   },
   subtitle: {
     color: Colors.muted,
-    textAlign: 'center',
   },
-  formCard: {
-    backgroundColor: Colors.paper,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: Typography.spacing.lg,
-    shadowColor: Colors.ink,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
+  // The form sits straight on the page; the page is the card.
+  formCard: {},
   inputGroup: {
-    marginBottom: Typography.spacing.md,
+    marginBottom: 0,
   },
   buttonContainer: {
-    marginTop: Typography.spacing.sm,
+    marginTop: Typography.spacing.xs,
   },
   dividerContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: Typography.spacing.lg,
+    marginVertical: 12,
     gap: Typography.spacing.sm,
   },
   dividerLine: {
@@ -240,7 +203,6 @@ const styles = StyleSheet.create({
   dividerText: {
     color: Colors.muted,
     fontWeight: '600',
-    letterSpacing: 1,
   },
   socialButtonsGroup: {
     gap: Typography.spacing.sm,
@@ -249,9 +211,9 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   errorBanner: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: Colors.errorSoft,
     borderWidth: 1,
-    borderColor: '#FCA5A5',
+    borderColor: Colors.errorBorder,
     borderRadius: 8,
     padding: Typography.spacing.sm,
     marginBottom: Typography.spacing.md,
@@ -263,7 +225,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: Typography.spacing.xl,
+    marginTop: Typography.spacing.sm,
     gap: Typography.spacing.xs,
   },
   footerPrompt: {
@@ -279,4 +241,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textDecorationLine: 'underline',
   },
-});
+}));

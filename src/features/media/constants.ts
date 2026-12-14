@@ -1,3 +1,4 @@
+import i18n from '@/i18n';
 export const MEDIA_LIMITS = {
   /** Largest source photo accepted before compression. */
   imageMaxSourceBytes: 12 * 1024 * 1024,
@@ -24,10 +25,10 @@ export function checkVideoLimits({
 }): string | null {
   if (durationMs && durationMs > MEDIA_LIMITS.videoMaxDurationMs) {
     const minutes = Math.round(MEDIA_LIMITS.videoMaxDurationMs / 60000);
-    return `That video is longer than ${minutes} minutes. Trim it and try again.`;
+    return i18n.t('media.videoTooLong', { minutes });
   }
   if (bytes && bytes > MEDIA_LIMITS.videoMaxBytes) {
-    return `That video is ${formatFileSize(bytes)}. Choose one under ${formatFileSize(MEDIA_LIMITS.videoMaxBytes)}.`;
+    return i18n.t('media.videoTooBig', { size: formatFileSize(bytes), max: formatFileSize(MEDIA_LIMITS.videoMaxBytes) });
   }
   return null;
 }

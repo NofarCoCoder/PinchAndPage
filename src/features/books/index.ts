@@ -1,3 +1,11 @@
 export { BookFormModal, BookFormSchema, type BookFormValues } from './components/BookFormModal';
 export { bookService, type CreateBookInput, type UpdateBookInput } from './services/bookService';
 export { useBooks, useBook, booksQueryKey, bookQueryKey } from './hooks/useBooks';
+export { arrangeShelf, inMyOrder, moveInOrder, type ShelfSort, type ShelfView } from './utils/shelf';
+export { COVER_SWATCHES, coverFontStyle, resolveCover, isLightColor, defaultClothFor, type ResolvedCover } from './utils/cover';
+export { BookCover, type BookCoverProps } from './components/BookCover';
+export { useShelfPrefs, useRecipeView, type ShelfPrefs, type RecipeView } from './hooks/useShelfPrefs';
+export { bookOrder, bookmarkedPage, dishPhoto, tileLook, type TileLook } from './utils/recipePages';
+export { BookmarkPanel, BookmarkRibbon } from './components/Bookmark';
+export { ContentsPage, type ContentsPageProps } from './components/recipeViews/ContentsPage';
+export { RecipeSquares, type RecipeSquaresProps } from './components/recipeViews/RecipeSquares';

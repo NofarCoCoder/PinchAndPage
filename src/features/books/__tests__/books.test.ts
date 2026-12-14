@@ -18,9 +18,26 @@ describe('mapDbBook', () => {
       title: 'Desserts',
       description: undefined,
       coverImageUrl: 'https://x/c.jpg',
+      coverStyle: undefined,
+      isFavorite: false,
+      position: undefined,
       ownerId: 'u1',
       createdAt: new Date('2026-11-01T00:00:00Z'),
     });
+  });
+
+  it('reads favorites, order and the cover design, dropping fields it does not understand', () => {
+    const book = mapDbBook({
+      id: 'b2',
+      title: 'Soups',
+      owner_id: 'u1',
+      is_favorite: true,
+      position: 3,
+      cover_style: { color: '#263B73', font: 'handwritten', photo: 'sideways', text: 'Winter' },
+    });
+    expect(book.isFavorite).toBe(true);
+    expect(book.position).toBe(3);
+    expect(book.coverStyle).toEqual({ color: '#263B73', font: 'handwritten', text: 'Winter' });
   });
 });
 

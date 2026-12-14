@@ -1,6 +1,8 @@
 import React from 'react';
-import { View, TextInput, StyleSheet, ViewStyle, TextStyle } from 'react-native';
-import { Colors, Typography } from '../../theme';
+import { View, TextInput, ViewStyle, TextStyle } from 'react-native';
+import { useInputDirection } from '../../i18n';
+import { useTextScale } from '../../theme/scale';
+import { Colors, Typography, themedStyles } from '../../theme';
 import { StyledText } from './Text';
 
 export interface TextFieldProps {
@@ -19,6 +21,9 @@ export interface TextFieldProps {
   inputStyle?: TextStyle;
   error?: string;
   testID?: string;
+  maxLength?: number;
+  /** The keyboard's return key. */
+  returnKeyType?: 'done' | 'search' | 'next' | 'go';
 }
 
 /**
@@ -40,7 +45,11 @@ export const TextField: React.FC<TextFieldProps> = ({
   inputStyle,
   error,
   testID,
+  maxLength,
+  returnKeyType,
 }) => {
+  const inputDirection = useInputDirection(value);
+  const textScale = useTextScale();
   return (
     <View style={[styles.container, style]}>
       {label && <StyledText variant="bodySmall" style={styles.label}>{label}</StyledText>}
@@ -55,9 +64,13 @@ export const TextField: React.FC<TextFieldProps> = ({
         keyboardType={keyboardType}
         autoCorrect={autoCorrect}
         onSubmitEditing={onSubmitEditing}
+        maxLength={maxLength}
+        returnKeyType={returnKeyType}
         accessibilityLabel={accessibilityLabel ?? label}
         style={[
           styles.input,
+          inputDirection,
+          textScale !== 1 && { fontSize: Math.round(17 * textScale) },
           error ? styles.inputError : undefined,
           inputStyle,
         ]}
@@ -72,26 +85,29 @@ export const TextField: React.FC<TextFieldProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+// iOS text fields: a soft grey fill (tertiarySystemFill), no outline, rounded
+// corners; it reads on both the grouped background and white cells.
+const styles = themedStyles((Colors) => ({
   container: {
     marginBottom: Typography.spacing.sm,
   },
   label: {
-    marginBottom: 4,
-    color: Colors.ink,
+    marginBottom: 6,
+    color: Colors.muted,
     fontWeight: '500',
   },
   input: {
-    height: 48,
-    paddingHorizontal: 12,
+    minHeight: 48,
+    paddingHorizontal: 14,
     fontFamily: Typography.body,
-    fontSize: 16,
+    fontSize: 17,
     color: Colors.ink,
     borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 8,
-    paddingVertical: 8,
-    backgroundColor: Colors.paper,
+    borderColor: 'transparent',
+    borderRadius: Typography.radius.sm + 2,
+    borderCurve: 'continuous',
+    paddingVertical: 10,
+    backgroundColor: Colors.fill,
   },
   inputError: {
     borderColor: Colors.error,
@@ -100,4 +116,4 @@ const styles = StyleSheet.create({
     color: Colors.error,
     marginTop: 4,
   },
-});
+}));

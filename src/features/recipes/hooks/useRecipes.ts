@@ -100,8 +100,29 @@ export function useRecipes(bookId?: string) {
     [queryClient, queryKey]
   );
 
+  /** Colors a recipe's square straight away, and undoes it if saving fails. */
+  const setTileColor = useCallback(
+    async (id: string, color: string | null) => {
+      const previous = queryClient.getQueryData<Recipe[]>(queryKey)?.find((recipe) => recipe.id === id)?.tileColor;
+      const apply = (value: string | undefined) => {
+        queryClient.setQueryData<Recipe[]>(queryKey, (list) =>
+          list?.map((recipe) => (recipe.id === id ? { ...recipe, tileColor: value } : recipe))
+        );
+        queryClient.setQueryData<Recipe | null>(recipeQueryKey(id), (recipe) =>
+          recipe ? { ...recipe, tileColor: value } : recipe
+        );
+      };
+      apply(color ?? undefined);
+      const result = await recipeService.updateRecipe(id, { tileColor: color });
+      if (result.error) apply(previous);
+      return result;
+    },
+    [queryClient, queryKey]
+  );
+
   return {
     recipes: query.data ?? [],
+    setTileColor,
     isLoading: query.isLoading && !!bookId,
     error: (query.error as Error | null) ?? null,
     fetchRecipes,

@@ -1,6 +1,7 @@
 import React from 'react';
-import { StyleSheet, View, ViewStyle } from 'react-native';
+import { View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { themedStyles, wash } from '@/theme';
 
 /**
  * A Screen wrapper that provides a consistent layout and ensures safe area padding.
@@ -16,13 +17,14 @@ export const Screen: React.FC<{
   );
 };
 
-const styles = StyleSheet.create({
+const styles = themedStyles((Colors) => ({
   container: {
     flex: 1,
-    backgroundColor: '#FDFBE7', // Matches the paper color
+    backgroundColor: Colors.paper,
+    ...wash(Colors),
   },
   content: {
     flex: 1,
     padding: 16,
   },
-});
+}));

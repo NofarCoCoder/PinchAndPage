@@ -1,23 +1,18 @@
 import React, { useState } from 'react';
-import {
-  View,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-  Pressable,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
 import { Button } from '@/components/ui/Button';
-import { Colors, Typography } from '@/theme';
+import { Typography, themedStyles } from '@/theme';
 import { useAuth } from '@/features/auth';
+import { useTranslation } from 'react-i18next';
+import { AuthShell } from '@/features/auth/components/AuthShell';
 
 export default function SignUpScreen() {
   const router = useRouter();
   const { signUp, signInWithOAuth } = useAuth();
+  const { t } = useTranslation();
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -30,23 +25,23 @@ export default function SignUpScreen() {
 
   const validate = (): boolean => {
     if (!fullName.trim()) {
-      setErrorMessage('Please enter your full name or book moniker.');
+      setErrorMessage(t('auth.errors.nameRequired'));
       return false;
     }
     if (!email.trim()) {
-      setErrorMessage('Please enter your email address.');
+      setErrorMessage(t('auth.errors.emailRequired'));
       return false;
     }
     if (!email.includes('@') || !email.includes('.')) {
-      setErrorMessage('Please enter a valid email address.');
+      setErrorMessage(t('auth.errors.emailInvalid'));
       return false;
     }
     if (password.length < 8) {
-      setErrorMessage('Password must be at least 8 characters.');
+      setErrorMessage(t('auth.errors.passwordShort'));
       return false;
     }
     if (password !== confirmPassword) {
-      setErrorMessage('Passwords do not match.');
+      setErrorMessage(t('auth.errors.passwordMismatch'));
       return false;
     }
     return true;
@@ -68,9 +63,9 @@ export default function SignUpScreen() {
     setIsSubmitting(false);
 
     if (error) {
-      setErrorMessage(error.message || 'Registration failed. Please try again.');
+      setErrorMessage(error.message || t('auth.errors.signUpFailed'));
     } else {
-      setInfoMessage('Account created! If email confirmation is required, please check your inbox.');
+      setInfoMessage(t('auth.signUp.created'));
     }
   };
 
@@ -81,7 +76,7 @@ export default function SignUpScreen() {
     setSocialLoading(null);
 
     if (error) {
-      setErrorMessage(error.message || `Unable to authenticate with ${provider}.`);
+      setErrorMessage(error.message || t('auth.errors.socialFailed'));
     }
   };
 
@@ -90,21 +85,13 @@ export default function SignUpScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboardView}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-        >
+    <AuthShell photo="kitchen">
           {/* Header */}
           <View style={styles.header}>
-            <Text variant="caption" style={styles.kicker}>NEW MEMBERSHIP</Text>
-            <Text variant="h1" style={styles.title}>Join the Library</Text>
+            <Text style={styles.brand}>{t('auth.appName')}</Text>
+            <Text variant="h1" style={styles.title}>{t('auth.signUp.title')}</Text>
             <Text variant="bodyMedium" style={styles.subtitle}>
-              Start curating your personal book of recipes.
+              {t('auth.signUp.subtitle')}
             </Text>
           </View>
 
@@ -127,8 +114,8 @@ export default function SignUpScreen() {
             ) : null}
 
             <TextField
-              label="Full Name or Pen Name"
-              placeholder="Julia Child"
+              label={t('auth.signUp.nameLabel')}
+              placeholder={t('auth.signUp.namePlaceholder')}
               value={fullName}
               onChangeText={(text) => {
                 setFullName(text);
@@ -138,8 +125,8 @@ export default function SignUpScreen() {
             />
 
             <TextField
-              label="Email Address"
-              placeholder="chef@kitchen.org"
+              label={t('auth.emailLabel')}
+              placeholder={t("auth.emailPlaceholder")}
               value={email}
               onChangeText={(text) => {
                 setEmail(text);
@@ -151,7 +138,7 @@ export default function SignUpScreen() {
             />
 
             <TextField
-              label="Password (min 8 characters)"
+              label={t('auth.signUp.passwordLabel')}
               placeholder="••••••••"
               value={password}
               onChangeText={(text) => {
@@ -164,7 +151,7 @@ export default function SignUpScreen() {
             />
 
             <TextField
-              label="Confirm Password"
+              label={t('auth.signUp.confirmLabel')}
               placeholder="••••••••"
               value={confirmPassword}
               onChangeText={(text) => {
@@ -178,7 +165,7 @@ export default function SignUpScreen() {
 
             <View style={styles.buttonContainer}>
               <Button
-                label="Create Account"
+                label={t('auth.signUp.submit')}
                 onPress={handleSignUp}
                 isLoading={isSubmitting}
                 disabled={isSubmitting || !!socialLoading}
@@ -188,14 +175,14 @@ export default function SignUpScreen() {
             {/* Social Divider */}
             <View style={styles.dividerContainer}>
               <View style={styles.dividerLine} />
-              <Text variant="caption" style={styles.dividerText}>OR SIGN UP WITH</Text>
+              <Text variant="caption" style={styles.dividerText}>{t('auth.signUp.divider')}</Text>
               <View style={styles.dividerLine} />
             </View>
 
             {/* Social Buttons */}
             <View style={styles.socialButtonsGroup}>
               <Button
-                label="Continue with Google"
+                label={t('auth.google')}
                 variant="outline"
                 onPress={() => handleSocialSignIn('google')}
                 isLoading={socialLoading === 'google'}
@@ -208,80 +195,56 @@ export default function SignUpScreen() {
           {/* Footer Navigation */}
           <View style={styles.footer}>
             <Text variant="bodySmall" style={styles.footerPrompt}>
-              Already have an account?
+              {t('auth.signUp.haveAccount')}
             </Text>
             <Pressable
               onPress={navigateToSignIn}
               style={styles.linkButton}
               accessibilityRole="button"
-              accessibilityLabel="Sign in to your account"
+              accessibilityLabel={t('auth.signUp.signIn')}
             >
               <Text variant="bodyMedium" style={styles.linkText}>
-                Sign In
+                {t('auth.signUp.signIn')}
               </Text>
             </Pressable>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    </AuthShell>
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: Colors.paper,
-  },
-  keyboardView: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: Typography.spacing.lg,
-    paddingVertical: Typography.spacing.xl,
-  },
+const styles = themedStyles((Colors) => ({
+  // Compact, so the whole form fits on the screen without scrolling.
   header: {
-    alignItems: 'center',
-    marginBottom: Typography.spacing.xl,
+    marginBottom: Typography.spacing.md,
   },
-  kicker: {
+  brand: {
+    fontFamily: Typography.serif,
+    fontSize: 17,
+    lineHeight: 22,
     color: Colors.accent,
-    letterSpacing: 2,
-    fontWeight: '700',
-    marginBottom: Typography.spacing.xs,
+    marginBottom: 2,
   },
   title: {
     color: Colors.ink,
-    textAlign: 'center',
-    marginBottom: Typography.spacing.xs,
+    fontSize: 28,
+    lineHeight: 34,
+    marginBottom: 2,
   },
   subtitle: {
     color: Colors.muted,
-    textAlign: 'center',
   },
-  formCard: {
-    backgroundColor: Colors.paper,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: Typography.spacing.lg,
-    shadowColor: Colors.ink,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
+  // The form sits straight on the page; the page is the card.
+  formCard: {},
   inputGroup: {
-    marginBottom: Typography.spacing.md,
+    marginBottom: 0,
   },
   buttonContainer: {
-    marginTop: Typography.spacing.sm,
+    marginTop: Typography.spacing.xs,
   },
   dividerContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: Typography.spacing.lg,
+    marginVertical: 12,
     gap: Typography.spacing.sm,
   },
   dividerLine: {
@@ -292,7 +255,6 @@ const styles = StyleSheet.create({
   dividerText: {
     color: Colors.muted,
     fontWeight: '600',
-    letterSpacing: 1,
   },
   socialButtonsGroup: {
     gap: Typography.spacing.sm,
@@ -301,9 +263,9 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   errorBanner: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: Colors.errorSoft,
     borderWidth: 1,
-    borderColor: '#FCA5A5',
+    borderColor: Colors.errorBorder,
     borderRadius: 8,
     padding: Typography.spacing.sm,
     marginBottom: Typography.spacing.md,
@@ -312,9 +274,9 @@ const styles = StyleSheet.create({
     color: Colors.error,
   },
   infoBanner: {
-    backgroundColor: '#DCFCE7',
+    backgroundColor: Colors.successSoft,
     borderWidth: 1,
-    borderColor: '#86EFAC',
+    borderColor: Colors.successBorder,
     borderRadius: 8,
     padding: Typography.spacing.sm,
     marginBottom: Typography.spacing.md,
@@ -326,7 +288,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: Typography.spacing.xl,
+    marginTop: Typography.spacing.sm,
     gap: Typography.spacing.xs,
   },
   footerPrompt: {
@@ -342,4 +304,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textDecorationLine: 'underline',
   },
-});
+}));
