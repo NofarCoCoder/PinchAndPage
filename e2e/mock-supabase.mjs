@@ -501,6 +501,12 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (path === '/__log') return send(res, 200, { log, tables, objects: [...objects.keys()] });
+    // Test hook: pretend the person clicked the link in their confirmation email.
+    if (path === '/__confirm') {
+      const user = users.get(url.searchParams.get('email'));
+      if (user) user.confirmed = true;
+      return send(res, 200, { confirmed: !!user });
+    }
 
     if (path === '/auth/v1/token') {
       const body = JSON.parse((await readBody(req)).toString() || '{}');
@@ -508,6 +514,9 @@ const server = http.createServer(async (req, res) => {
         const user = users.get(body.email);
         if (!user || user.password !== body.password) {
           return send(res, 400, { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
+        }
+        if (user.confirmed === false) {
+          return send(res, 400, { code: 400, error_code: 'email_not_confirmed', msg: 'Email not confirmed' });
         }
         return send(res, 200, makeSession(user));
       }
@@ -517,7 +526,19 @@ const server = http.createServer(async (req, res) => {
       const body = JSON.parse((await readBody(req)).toString() || '{}');
       if (users.has(body.email)) return send(res, 422, { error_code: 'user_already_exists', msg: 'User already registered' });
       const user = createUser(body.email, body.password, body.data);
+      // Like the live project, where "Confirm email" is on: addresses with "+confirm"
+      // get no session, only the user, until the emailed link is opened.
+      if (body.email.includes('+confirm')) {
+        user.confirmed = false;
+        log.push({ op: 'confirmation-email', email: body.email, redirect: body.options?.email_redirect_to ?? url.searchParams.get('redirect_to') });
+        return send(res, 200, publicUser(user));
+      }
       return send(res, 200, makeSession(user));
+    }
+    if (path === '/auth/v1/resend') {
+      const body = JSON.parse((await readBody(req)).toString() || '{}');
+      log.push({ op: 'confirmation-email', email: body.email, resent: true });
+      return send(res, 200, {});
     }
     if (path === '/auth/v1/user') {
       const uid = currentUserId(req);

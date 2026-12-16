@@ -1,10 +1,10 @@
-import React from 'react';
 import { Pressable } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Colors, Typography, themedStyles } from '@/theme';
+import { Colors } from '@/theme';
 import { useLayoutDirection } from '@/i18n';
 import { Text } from './Text';
 
+import { styles } from './BackLink.styles';
 /**
  * The iOS back button: a chevron and the previous screen's name in system blue.
  * The chevron points to the start edge (left in English, right in Hebrew).
@@ -37,22 +37,3 @@ export function BackLink({
     </Pressable>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  back: {
-    minHeight: Typography.minTap,
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    flexShrink: 1,
-  },
-  chevron: {
-    marginStart: -6,
-  },
-  text: {
-    color: Colors.accent,
-  },
-  pressed: {
-    opacity: 0.5,
-  },
-}));

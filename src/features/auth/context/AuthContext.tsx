@@ -12,7 +12,7 @@ export interface AuthContextType {
   isLoading: boolean;
   isInitialized: boolean;
   signIn: (credentials: AuthCredentials) => Promise<{ error: Error | null }>;
-  signUp: (credentials: SignUpCredentials) => Promise<{ error: Error | null }>;
+  signUp: (credentials: SignUpCredentials) => Promise<{ error: Error | null; needsConfirmation?: boolean }>;
   signInWithOAuth: (provider: OAuthProvider) => Promise<{ error: Error | null }>;
   signOut: () => Promise<{ error: Error | null }>;
   deleteAccount: () => Promise<{ error: Error | null }>;
@@ -125,7 +125,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
     setIsLoading(false);
-    return { error: result.error };
+    return { error: result.error, needsConfirmation: result.needsConfirmation };
   }, [fetchProfile]);
 
   const signInWithOAuth = useCallback(async (provider: OAuthProvider) => {

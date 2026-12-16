@@ -1,11 +1,10 @@
-import React from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Chip } from '@/components/ui/Chip';
-import { Typography } from '@/theme';
 import { isBuiltInTag, sortTags } from './recipeTags';
 
+import { styles } from './TagList.styles';
 /** Built-in tags in the app's language; the person's own tags exactly as typed. */
 export function tagLabel(t: TFunction, tag: string): string {
   return isBuiltInTag(tag) ? t(`tags.items.${tag}`) : tag;
@@ -35,11 +34,3 @@ export function TagList({ tags, limit, style, testID }: TagListProps) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Typography.spacing.xs,
-  },
-});

@@ -1,9 +1,10 @@
 import React from 'react';
 import { I18nManager, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Typography, themedStyles } from '@/theme';
+import { Typography } from '@/theme';
 import { LanguageDropdown } from './LanguageDropdown';
 
+import { styles } from './LanguageCorner.styles';
 /**
  * The small language drop-down on the sign-in screens: always in the top-right
  * corner of the screen, in both languages and on any screen size.
@@ -29,14 +30,3 @@ export function LanguageCorner() {
     </View>
   );
 }
-
-const styles = themedStyles(() => ({
-  corner: {
-    position: 'absolute',
-    zIndex: 2,
-  },
-  ltr: {
-    direction: 'ltr',
-    alignItems: 'flex-end',
-  },
-}));

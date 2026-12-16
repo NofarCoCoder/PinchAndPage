@@ -1,13 +1,14 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/ui/Text';
 import { Chip } from '@/components/ui/Chip';
-import { Colors, Typography, themedStyles } from '@/theme';
+import { Colors } from '@/theme';
 import { useInputDirection } from '@/i18n';
 import { TAG_GROUPS, TAG_LIMITS, isBuiltInTag, normalizeTags, type TagGroup } from './recipeTags';
 import { tagLabel } from './TagList';
 
+import { styles } from './TagPicker.styles';
 export interface TagPickerProps {
   tags: string[];
   onChange: (tags: string[]) => void;
@@ -159,43 +160,3 @@ export function TagPicker({ tags, onChange, suggestedTag, error }: TagPickerProp
     </View>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  block: { marginBottom: Typography.spacing.md },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  label: { color: Colors.ink, fontWeight: '500' },
-  toggle: { minHeight: Typography.minTap, justifyContent: 'center', paddingHorizontal: Typography.spacing.xs },
-  toggleText: { color: Colors.accent, fontWeight: '700' },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: Typography.spacing.xs, marginBottom: Typography.spacing.xs },
-  muted: { color: Colors.muted, marginBottom: Typography.spacing.xs },
-  groups: { marginTop: Typography.spacing.xs },
-  group: { marginBottom: Typography.spacing.sm },
-  groupTitle: { color: Colors.muted, fontWeight: '700', marginBottom: 4 },
-  customRow: { flexDirection: 'row', alignItems: 'center', gap: Typography.spacing.sm, marginTop: Typography.spacing.xs },
-  input: {
-    flex: 1,
-    minWidth: 0, // a text box otherwise keeps a built-in width and pushes the row wider than the form
-    width: 0,
-    minHeight: Typography.minTap,
-    borderRadius: 10,
-    borderCurve: 'continuous',
-    paddingHorizontal: Typography.spacing.md,
-    backgroundColor: Colors.fill,
-    color: Colors.ink,
-    fontFamily: Typography.body,
-    fontSize: 15,
-    textAlign: 'auto',
-  },
-  addButton: {
-    minHeight: Typography.minTap,
-    justifyContent: 'center',
-    paddingHorizontal: Typography.spacing.md,
-    borderRadius: 10,
-    borderCurve: 'continuous',
-    backgroundColor: Colors.accent,
-  },
-  addDisabled: { opacity: 0.45 },
-  pressed: { opacity: 0.8 },
-  addText: { color: Colors.onAccent, fontWeight: '600' },
-  error: { color: Colors.error },
-}));

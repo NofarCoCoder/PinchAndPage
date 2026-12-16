@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/Button';
 import { BackLink } from '@/components/ui/BackLink';
 import { BookPicker } from '@/features/import/components/BookPicker';
 import { SharedPreview, shareService } from '@/features/share';
-import { Colors, Typography, themedStyles, wash } from '@/theme';
-
+import { Colors } from '@/theme';
+import { styles } from '@/styles/screens/share/[token].styles';
 /**
  * A link someone shared: a preview of their cookbook or recipe, and one button
  * that adds a copy to this person's own account (a recipe goes into a cookbook
@@ -96,41 +96,3 @@ export default function SharedScreen() {
     </SafeAreaView>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  safeArea: {
-    flex: 1,
-    backgroundColor: Colors.paper,
-    ...wash(Colors),
-  },
-  content: {
-    width: '100%',
-    maxWidth: 640,
-    alignSelf: 'center',
-    padding: Typography.spacing.lg,
-    gap: Typography.spacing.md,
-  },
-  title: {
-    color: Colors.ink,
-  },
-  loader: {
-    marginTop: Typography.spacing.xl,
-  },
-  notice: {
-    padding: Typography.spacing.md,
-    borderRadius: Typography.radius.md,
-    backgroundColor: Colors.notice,
-    borderWidth: 1,
-    borderColor: Colors.noticeBorder,
-  },
-  noticeText: {
-    color: Colors.noticeInk,
-  },
-  error: {
-    color: Colors.error,
-  },
-  hint: {
-    color: Colors.muted,
-    textAlign: 'center',
-  },
-}));

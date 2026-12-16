@@ -1,10 +1,9 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Text } from '@/components/ui/Text';
-import { Typography, themedStyles, wash } from '@/theme';
 import { confirmAction } from '@/lib/dialogs';
 import { BookPicker } from '@/features/import/components/BookPicker';
 import { confidenceHints, importDraftStore, type PendingImport } from '@/features/import';
@@ -19,6 +18,7 @@ import { useBooks } from '@/features/books';
 import type { Recipe } from '@/shared/types';
 import { useTranslation } from 'react-i18next';
 
+import { styles } from '@/styles/screens/import/review.styles';
 const METHOD_NOTES: Record<PendingImport['method'], string | null> = {
   structured: 'import.review.structured',
   caption: 'import.review.caption',
@@ -156,15 +156,3 @@ export default function ImportReviewScreen() {
     </SafeAreaView>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  safeArea: { flex: 1, backgroundColor: Colors.paper, ...wash(Colors) },
-  sourceNote: {
-    backgroundColor: Colors.surface,
-    borderRadius: 8,
-    padding: Typography.spacing.md,
-    marginBottom: Typography.spacing.md,
-  },
-  sourceText: { color: Colors.ink },
-  sourceHost: { color: Colors.muted, marginTop: 4 },
-}));

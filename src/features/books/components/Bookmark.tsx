@@ -1,11 +1,11 @@
-import React from 'react';
 import { Modal, Pressable, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/ui/Text';
-import { Colors, Typography, glass, themedStyles } from '@/theme';
+import { Colors } from '@/theme';
 import { BOOKMARK_COLORS, type Bookmark } from '@/shared/types';
 
+import { styles } from './Bookmark.styles';
 /**
  * A silk ribbon hanging from the top edge, with the swallow-tail notch of a real
  * bookmark. Used on the bookmarked page in the reader and on the shelf cover.
@@ -110,90 +110,3 @@ export function BookmarkPanel({
     </Modal>
   );
 }
-
-const styles = themedStyles((Colors, Shadows) => ({
-  ribbon: {
-    position: 'absolute',
-    top: -2,
-    zIndex: 3,
-  },
-  ribbonBody: {
-    width: '100%',
-    boxShadow: '1px 2px 3px rgba(0, 0, 0, 0.25)',
-  },
-  tails: {
-    flexDirection: 'row',
-  },
-  tail: {
-    width: 0,
-    height: 0,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: Typography.spacing.lg,
-  },
-  panel: {
-    width: '100%',
-    maxWidth: 360,
-    padding: Typography.spacing.lg,
-    borderRadius: Typography.radius.lg,
-    gap: Typography.spacing.sm,
-    ...glass(Colors, true),
-    boxShadow: Shadows.book,
-  },
-  title: {
-    color: Colors.ink,
-  },
-  hint: {
-    color: Colors.muted,
-  },
-  colors: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Typography.spacing.sm,
-    marginVertical: Typography.spacing.sm,
-  },
-  swatch: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 2,
-    borderColor: 'rgba(255, 255, 255, 0.9)',
-    boxShadow: '0px 1px 3px rgba(0, 0, 0, 0.2)',
-  },
-  swatchSelected: {
-    borderWidth: 3,
-    borderColor: Colors.ink,
-  },
-  disabled: {
-    opacity: 0.4,
-  },
-  action: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Typography.spacing.sm,
-    minHeight: 48,
-    borderRadius: Typography.radius.md,
-    backgroundColor: Colors.fill,
-  },
-  primary: {
-    backgroundColor: Colors.accent,
-  },
-  primaryText: {
-    color: Colors.onAccent,
-    fontWeight: '600',
-  },
-  removeText: {
-    color: Colors.error,
-    fontWeight: '600',
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-}));

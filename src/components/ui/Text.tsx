@@ -1,9 +1,10 @@
 import React from 'react';
 import { Text as RNText, TextProps, TextStyle } from 'react-native';
-import { Typography, themedStyles } from '../../theme';
+import { Typography } from '../../theme';
 import { useLayoutDirection } from '../../i18n';
 import { scaleTextStyle, useTextScale } from '../../theme/scale';
 
+import { styles } from './Text.styles';
 /**
  * A standard Text component used throughout the app.
  * Defaults to the "Ink" color and the "Body" typography.
@@ -60,9 +61,3 @@ export const Text: React.FC<StyledTextProps> = ({
 };
 
 export const StyledText = Text;
-
-const styles = themedStyles((Colors) => ({
-  default: {
-    color: Colors.ink,
-  },
-}));

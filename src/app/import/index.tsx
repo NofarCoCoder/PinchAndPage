@@ -5,13 +5,14 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Text } from '@/components/ui/Text';
 import { PressableScale } from '@/components/ui/PressableScale';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Colors, Typography, themedStyles, wash, glass } from '@/theme';
+import { Colors } from '@/theme';
 import { ImportHeader } from '@/features/import/components/ImportHeader';
 import { MAX_BULK_PHOTOS, importDraftStore } from '@/features/import';
 import { OfflineBanner } from '@/features/cooking';
 import { useTranslation } from 'react-i18next';
 import { useLayoutDirection } from '@/i18n';
 
+import { styles } from '@/styles/screens/import/index.styles';
 interface Choice {
   key: string;
   icon: React.ComponentProps<typeof Ionicons>['name'];
@@ -119,39 +120,3 @@ export default function ImportChooserScreen() {
     </SafeAreaView>
   );
 }
-
-const styles = themedStyles((Colors, Shadows) => ({
-  safeArea: { flex: 1, backgroundColor: Colors.paper, ...wash(Colors) },
-  container: {
-    padding: Typography.spacing.lg,
-    maxWidth: 640,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  choice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Typography.spacing.md,
-    padding: Typography.spacing.md,
-    marginBottom: Typography.spacing.md,
-    borderRadius: Typography.radius.md,
-    borderCurve: 'continuous',
-    ...glass(Colors),
-    borderWidth: 1,
-    borderColor: Colors.glassBorder,
-    boxShadow: Shadows.soft,
-  },
-  // Settings-style icon tiles: a white glyph on a rounded blue square.
-  iconRing: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    borderCurve: 'continuous',
-    backgroundColor: Colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  choiceText: { flex: 1 },
-  choiceTitle: { color: Colors.ink, marginBottom: 2 },
-  choiceDescription: { color: Colors.muted },
-}));

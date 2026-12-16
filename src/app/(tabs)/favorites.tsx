@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -8,12 +8,13 @@ import { PressableScale } from '@/components/ui/PressableScale';
 import { displayRecipeTime } from '@/lib/time';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Colors, Typography, themedStyles } from '@/theme';
+import { Colors } from '@/theme';
 import { useBooks } from '@/features/books';
 import { TagList, useFavoriteRecipes } from '@/features/recipes';
 import { OfflineBanner } from '@/features/cooking';
 import { useTranslation } from 'react-i18next';
 
+import { styles } from '@/styles/screens/(tabs)/favorites.styles';
 export default function FavoritesScreen() {
   const router = useRouter();
   const { recipes, isLoading } = useFavoriteRecipes();
@@ -26,7 +27,7 @@ export default function FavoritesScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right']} testID="favorites-screen">
       <ScrollView contentContainerStyle={styles.container}>
         <OfflineBanner message={t('favorites.offline')} />
         <View style={styles.header}>
@@ -99,97 +100,3 @@ export default function FavoritesScreen() {
     </SafeAreaView>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  tags: {
-    marginTop: Typography.spacing.sm,
-  },
-  safeArea: {
-    flex: 1,
-    // The tabs' shared wash shows through.
-  },
-  container: {
-    paddingHorizontal: Typography.spacing.lg,
-    paddingVertical: Typography.spacing.xl,
-  },
-  header: {
-    alignItems: 'center',
-    marginBottom: Typography.spacing.xl,
-  },
-  title: {
-    color: Colors.ink,
-    marginBottom: Typography.spacing.xs,
-  },
-  subtitle: {
-    color: Colors.muted,
-    textAlign: 'center',
-  },
-  loadingContainer: {
-    alignItems: 'center',
-    paddingVertical: Typography.spacing.xl,
-    gap: Typography.spacing.sm,
-  },
-  loadingText: {
-    color: Colors.muted,
-  },
-  emptyCard: {
-    alignItems: 'center',
-    paddingVertical: Typography.spacing.xl,
-    paddingHorizontal: Typography.spacing.lg,
-  },
-  emptyTitle: {
-    color: Colors.ink,
-    marginBottom: Typography.spacing.xs,
-  },
-  emptySubtitle: {
-    color: Colors.muted,
-    textAlign: 'center',
-    marginBottom: Typography.spacing.lg,
-  },
-  list: {
-    gap: Typography.spacing.md,
-  },
-  cardPressable: {
-    borderRadius: 12,
-  },
-  card: {
-    padding: Typography.spacing.md,
-    minHeight: 80,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: Typography.spacing.sm,
-  },
-  cardTitle: {
-    color: Colors.ink,
-    flex: 1,
-  },
-  star: {
-    color: Colors.star,
-    fontSize: 22,
-  },
-  cardMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Typography.spacing.sm,
-    marginTop: Typography.spacing.xs,
-  },
-  bookLabel: {
-    color: Colors.muted,
-    flexShrink: 1,
-  },
-  badge: {
-    backgroundColor: Colors.buttonSecondary,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  badgeText: {
-    color: Colors.ink,
-    fontWeight: '600',
-  },
-}));

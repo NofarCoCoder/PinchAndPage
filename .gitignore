@@ -74,3 +74,15 @@ coverage/
 # e2e web test output
 dist-e2e/
 e2e/screenshots/
+
+# Website builds and their zips (made by `npx expo export`; never source code)
+dist-site/
+pinchandpage-website*/
+pinchandpage-website*.zip
+ziGo5Czt
+
+# Files from AI assistant sessions and local tool settings
+Claude outputs/
+outputs/
+.qwen/
+

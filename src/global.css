@@ -46,3 +46,14 @@
     --font-serif: "FrankRuhlLibre";
   }
 }
+
+/*
+ * A clicked text field gets its focus ring just inside its own edge rather than
+ * outside it, so the edge of a card or scroll area can never cut the ring off.
+ * It takes the field's text color, so it suits every theme and dark mode.
+ */
+input:focus,
+textarea:focus {
+  outline: 2px solid color-mix(in srgb, currentColor 45%, transparent);
+  outline-offset: -2px;
+}

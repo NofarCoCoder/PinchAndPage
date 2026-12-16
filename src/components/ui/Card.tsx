@@ -1,8 +1,7 @@
 import React from 'react';
 import { View, ViewStyle } from 'react-native';
 import { Text } from './Text';
-import { Typography, themedStyles, glass } from '../../theme';
-
+import { styles } from './Card.styles';
 /**
  * A card component for grouping related content.
  * Uses a subtle border and paper-like background.
@@ -29,21 +28,3 @@ export const Card: React.FC<CardProps> = ({
     </View>
   );
 };
-
-// An inset-grouped cell: white on the grouped background, no outline.
-const styles = themedStyles((Colors, Shadows) => ({
-  container: {
-    ...glass(Colors),
-    borderWidth: 1,
-    borderColor: Colors.glassBorder,
-    padding: Typography.spacing.md,
-    borderRadius: Typography.radius.md,
-    borderCurve: 'continuous',
-    boxShadow: Shadows.soft,
-    // Ensure a proper min-height for card content
-    minHeight: 100,
-  },
-  descriptionContainer: {
-    marginBottom: Typography.spacing.md,
-  },
-}));

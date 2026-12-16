@@ -25,3 +25,14 @@ export const queryPersister = createAsyncStoragePersister({
   key: 'pinchandpage-query-cache',
   throttleTime: 1000,
 });
+
+/**
+ * Runs once the saved lists are back after the app (or the website) reopens.
+ * They show at once, but they count as out of date, so each one is fetched
+ * again as soon as a screen uses it. Without this, a change made just before a
+ * reload could stay hidden for up to 30 seconds (the freshness window above).
+ * Offline, the saved lists simply stay.
+ */
+export function afterCacheRestored(): Promise<void> {
+  return queryClient.invalidateQueries();
+}

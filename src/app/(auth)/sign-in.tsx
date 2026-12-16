@@ -1,20 +1,24 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { View, Pressable } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
 import { Button } from '@/components/ui/Button';
-import { Typography, themedStyles } from '@/theme';
-import { useAuth } from '@/features/auth';
+import { EMAIL_NOT_CONFIRMED, useAuth } from '@/features/auth';
+import { ConfirmEmailNotice } from '@/features/auth/components/ConfirmEmailNotice';
 import { useTranslation } from 'react-i18next';
 import { AuthShell } from '@/features/auth/components/AuthShell';
 
+import { styles } from '@/styles/screens/(auth)/sign-in.styles';
 export default function SignInScreen() {
   const router = useRouter();
   const { signIn, signInWithOAuth } = useAuth();
   const { t } = useTranslation();
 
-  const [email, setEmail] = useState('');
+  // Set after registering: the address the confirmation email went to.
+  const { confirm } = useLocalSearchParams<{ confirm?: string }>();
+  const [email, setEmail] = useState(confirm ?? '');
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(confirm ?? null);
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -44,7 +48,9 @@ export default function SignInScreen() {
     const { error } = await signIn({ email, password });
     setIsSubmitting(false);
 
-    if (error) {
+    if (error?.name === EMAIL_NOT_CONFIRMED) {
+      setUnconfirmedEmail(email.trim());
+    } else if (error) {
       setErrorMessage(error.message || t('auth.errors.signInFailed'));
     }
   };
@@ -70,13 +76,17 @@ export default function SignInScreen() {
           <View style={styles.header}>
             <Text style={styles.brand}>{t('auth.appName')}</Text>
             <Text variant="h1" style={styles.title}>{t('auth.signIn.title')}</Text>
-            <Text variant="bodyMedium" style={styles.subtitle}>
-              {t('auth.signIn.subtitle')}
-            </Text>
+            {/* While the "check your email" note shows, it takes this line's place so the page still fits. */}
+            {unconfirmedEmail ? null : (
+              <Text variant="bodyMedium" style={styles.subtitle}>
+                {t('auth.signIn.subtitle')}
+              </Text>
+            )}
           </View>
 
           {/* Form */}
           <View style={styles.formCard}>
+            {unconfirmedEmail ? <ConfirmEmailNotice key={unconfirmedEmail} email={unconfirmedEmail} /> : null}
             {errorMessage ? (
               <View style={styles.errorBanner} accessibilityRole="alert">
                 <Text variant="bodySmall" style={styles.errorBannerText}>
@@ -120,24 +130,29 @@ export default function SignInScreen() {
               />
             </View>
 
-            {/* Social Divider */}
-            <View style={styles.dividerContainer}>
-              <View style={styles.dividerLine} />
-              <Text variant="caption" style={styles.dividerText}>{t('auth.signIn.divider')}</Text>
-              <View style={styles.dividerLine} />
-            </View>
+            {/* Google sign-in, hidden while someone confirms an email account. */}
+            {unconfirmedEmail ? null : (
+              <>
+                {/* Social Divider */}
+                <View style={styles.dividerContainer}>
+                  <View style={styles.dividerLine} />
+                  <Text variant="caption" style={styles.dividerText}>{t('auth.signIn.divider')}</Text>
+                  <View style={styles.dividerLine} />
+                </View>
 
-            {/* Social Buttons */}
-            <View style={styles.socialButtonsGroup}>
-              <Button
-                label={t('auth.google')}
-                variant="outline"
-                onPress={() => handleSocialSignIn('google')}
-                isLoading={socialLoading === 'google'}
-                disabled={isSubmitting || !!socialLoading}
-                style={styles.socialButton}
-              />
-            </View>
+                {/* Social Buttons */}
+                <View style={styles.socialButtonsGroup}>
+                  <Button
+                    label={t('auth.google')}
+                    variant="outline"
+                    onPress={() => handleSocialSignIn('google')}
+                    isLoading={socialLoading === 'google'}
+                    disabled={isSubmitting || !!socialLoading}
+                    style={styles.socialButton}
+                  />
+                </View>
+              </>
+            )}
           </View>
 
           {/* Footer Navigation */}
@@ -159,86 +174,3 @@ export default function SignInScreen() {
     </AuthShell>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  // Compact, so the whole form fits on the screen without scrolling.
-  header: {
-    marginBottom: Typography.spacing.md,
-  },
-  brand: {
-    fontFamily: Typography.serif,
-    fontSize: 17,
-    lineHeight: 22,
-    color: Colors.accent,
-    marginBottom: 2,
-  },
-  title: {
-    color: Colors.ink,
-    fontSize: 28,
-    lineHeight: 34,
-    marginBottom: 2,
-  },
-  subtitle: {
-    color: Colors.muted,
-  },
-  // The form sits straight on the page; the page is the card.
-  formCard: {},
-  inputGroup: {
-    marginBottom: 0,
-  },
-  buttonContainer: {
-    marginTop: Typography.spacing.xs,
-  },
-  dividerContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: 12,
-    gap: Typography.spacing.sm,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: Colors.border,
-  },
-  dividerText: {
-    color: Colors.muted,
-    fontWeight: '600',
-  },
-  socialButtonsGroup: {
-    gap: Typography.spacing.sm,
-  },
-  socialButton: {
-    minHeight: 48,
-  },
-  errorBanner: {
-    backgroundColor: Colors.errorSoft,
-    borderWidth: 1,
-    borderColor: Colors.errorBorder,
-    borderRadius: 8,
-    padding: Typography.spacing.sm,
-    marginBottom: Typography.spacing.md,
-  },
-  errorBannerText: {
-    color: Colors.error,
-  },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: Typography.spacing.sm,
-    gap: Typography.spacing.xs,
-  },
-  footerPrompt: {
-    color: Colors.muted,
-  },
-  linkButton: {
-    minHeight: Typography.minTap,
-    justifyContent: 'center',
-    paddingHorizontal: Typography.spacing.xs,
-  },
-  linkText: {
-    color: Colors.accent,
-    fontWeight: '700',
-    textDecorationLine: 'underline',
-  },
-}));

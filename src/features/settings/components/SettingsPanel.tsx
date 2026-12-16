@@ -2,11 +2,11 @@ import React from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/ui/Text';
-import { Typography, themedStyles } from '@/theme';
 import { LanguageDropdown } from './LanguageDropdown';
 import { AppearancePicker } from './AppearancePicker';
 import { ColorWheel, FontPicker, TextSizePicker, ThemePicker } from './LookPickers';
 
+import { styles } from './SettingsPanel.styles';
 /**
  * The side menu's View page: everything about how the app looks and reads.
  * Language, light or dark, colors (ready-made themes or any color on the
@@ -58,20 +58,3 @@ function Section({ title, hint, labelId, children }: { title: string; hint?: str
     </View>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  section: {
-    marginBottom: Typography.spacing.xl,
-  },
-  label: {
-    color: Colors.ink,
-    fontWeight: '600',
-    marginBottom: Typography.spacing.sm,
-    marginStart: Typography.spacing.xs,
-  },
-  hint: {
-    color: Colors.muted,
-    marginTop: Typography.spacing.sm,
-    marginStart: Typography.spacing.xs,
-  },
-}));

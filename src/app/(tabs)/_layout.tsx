@@ -3,11 +3,12 @@ import { Platform, StyleSheet, View, type ColorValue } from 'react-native';
 import { Tabs } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
-import { Colors, Typography, themedStyles, wash } from '@/theme';
+import { Colors, Typography } from '@/theme';
 import { useTextScale } from '@/theme/scale';
 import { MenuBar, SideMenuProvider } from '@/features/settings';
 import { tapFeedback } from '@/lib/haptics';
 
+import { styles } from '@/styles/screens/(tabs)/_layout.styles';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 function TabIcon({ name, focused, color }: { name: IconName; focused: boolean; color: ColorValue }) {
@@ -79,11 +80,3 @@ export default function TabsLayout() {
     </SideMenuProvider>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  backdrop: {
-    flex: 1,
-    backgroundColor: Colors.paper,
-    ...wash(Colors),
-  },
-}));

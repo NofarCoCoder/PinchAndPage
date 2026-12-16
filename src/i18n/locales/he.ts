@@ -3,6 +3,17 @@
 const he = {
   auth: {
     appName: "Pinch & Page",
+    confirm: {
+      body: "שלחנו קישור אישור אל {{email}}. פתחו אותו ואז היכנסו כאן. לא הגיע תוך כמה דקות? בדקו בספאם ובקידומי מכירות.",
+      resend: "שליחת המייל שוב",
+      resendIn_many: "שליחה שוב בעוד {{count}} שניות",
+      resendIn_one: "שליחה שוב בעוד שנייה",
+      resendIn_other: "שליחה שוב בעוד {{count}} שניות",
+      resendIn_two: "שליחה שוב בעוד {{count}} שניות",
+      sending: "שולחים…",
+      sent: "נשלח שוב. זה יכול לקחת דקה עד שיגיע.",
+      title: "בדקו את המייל כדי לסיים",
+    },
     cover: {
       cook: "מבשלים צעד אחר צעד, עם טיימרים",
       import: "מתכונים מקישורים, תמונות וסרטונים",
@@ -14,7 +25,8 @@ const he = {
       alreadyRegistered: "כבר קיים חשבון עם האימייל הזה. נסו להתחבר.",
       connection: "אין חיבור לשרת. בדקו את החיבור לאינטרנט ונסו שוב.",
       emailInvalid: "נא להזין כתובת אימייל תקינה.",
-      emailNotConfirmed: "יש לאשר קודם את כתובת האימייל — בדקו את תיבת הדואר.",
+      emailLimit: "נשלחו יותר מדי מיילים כרגע. נסו שוב בעוד שעה.",
+      emailNotConfirmed: "המייל שלכם עדיין לא אושר.",
       emailRequired: "נא להזין כתובת אימייל.",
       invalidCredentials: "אימייל או סיסמה שגויים.",
       nameRequired: "נא להזין שם.",
@@ -24,6 +36,10 @@ const he = {
       signInFailed: "ההתחברות נכשלה. נא לבדוק את הפרטים.",
       signUpFailed: "ההרשמה נכשלה. נא לנסות שוב.",
       socialFailed: "ההתחברות עם Google נכשלה.",
+      waitSeconds_many: "המתינו {{count}} שניות ונסו שוב.",
+      waitSeconds_one: "המתינו שנייה ונסו שוב.",
+      waitSeconds_other: "המתינו {{count}} שניות ונסו שוב.",
+      waitSeconds_two: "המתינו {{count}} שניות ונסו שוב.",
     },
     google: "המשך עם Google",
     passwordLabel: "סיסמה",
@@ -39,7 +55,6 @@ const he = {
     },
     signUp: {
       confirmLabel: "אימות סיסמה",
-      created: "החשבון נוצר! אם נדרש אישור אימייל, בדקו את תיבת הדואר.",
       divider: "או",
       haveAccount: "כבר יש לכם חשבון?",
       kicker: "ספר המתכונים המשפחתי שלך",

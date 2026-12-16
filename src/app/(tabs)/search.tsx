@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -8,12 +8,13 @@ import { displayRecipeTime } from '@/lib/time';
 import { TextField } from '@/components/ui/TextField';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
-import { Colors, Typography, themedStyles } from '@/theme';
+import { Colors } from '@/theme';
 import { useBooks } from '@/features/books';
 import { OfflineBanner } from '@/features/cooking';
 import { BUILTIN_TAGS, TagList, tagLabel } from '@/features/recipes';
 import { MIN_SEARCH_LENGTH, matchingIngredient, useRecipeSearch } from '@/features/search';
 
+import { styles } from '@/styles/screens/(tabs)/search.styles';
 /** Tag filters shown before "More filters" is tapped. */
 const FEATURED_FILTERS = ['gluten-free', 'dairy-free', 'vegan', 'no-oven', 'no-mixer', 'ready-10', 'ready-30', 'parve'];
 
@@ -148,30 +149,3 @@ export default function SearchScreen() {
     </SafeAreaView>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  safeArea: { flex: 1 },
-  container: {
-    paddingHorizontal: Typography.spacing.lg,
-    paddingVertical: Typography.spacing.xl,
-    maxWidth: 720,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  header: { alignItems: 'center', marginBottom: Typography.spacing.xl },
-  title: { color: Colors.ink, marginBottom: Typography.spacing.xs },
-  subtitle: { color: Colors.muted, textAlign: 'center' },
-  filters: { marginBottom: Typography.spacing.md },
-  filterLabel: { color: Colors.ink, fontWeight: '500', marginBottom: Typography.spacing.xs },
-  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Typography.spacing.xs, alignItems: 'center' },
-  muted: { color: Colors.muted },
-  loading: { flexDirection: 'row', alignItems: 'center', gap: Typography.spacing.sm, paddingVertical: Typography.spacing.md },
-  count: { color: Colors.muted, marginBottom: Typography.spacing.sm },
-  list: { gap: Typography.spacing.md },
-  pressed: { opacity: 0.85 },
-  card: { padding: Typography.spacing.md },
-  cardTitle: { color: Colors.ink, marginBottom: 4 },
-  bookLabel: { color: Colors.accent, fontWeight: '600' },
-  match: { color: Colors.muted, marginTop: 4 },
-  tags: { marginTop: Typography.spacing.sm },
-}));

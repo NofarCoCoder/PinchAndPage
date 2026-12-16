@@ -1,11 +1,11 @@
-import React from 'react';
 import { Pressable, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
-import { Colors, Typography, themedStyles } from '@/theme';
+import { Colors } from '@/theme';
 import { useInputDirection } from '@/i18n';
 import { useTextScale } from '@/theme/scale';
 
+import { styles } from './SearchField.styles';
 export interface SearchFieldProps {
   value: string;
   onChangeText: (text: string) => void;
@@ -47,26 +47,3 @@ export function SearchField({ value, onChangeText, placeholder, style, testID }:
     </View>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  box: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Typography.spacing.sm,
-    minHeight: 40,
-    paddingHorizontal: Typography.spacing.sm + 2,
-    borderRadius: Typography.radius.sm + 2,
-    borderCurve: 'continuous',
-    // The iOS search bar: a grey fill, no outline.
-    backgroundColor: Colors.fill,
-  },
-  input: {
-    flex: 1,
-    minHeight: 40,
-    fontFamily: Typography.body,
-    fontSize: 17,
-    color: Colors.ink,
-    textAlign: 'auto',
-    outlineStyle: 'none',
-  } as object,
-}));

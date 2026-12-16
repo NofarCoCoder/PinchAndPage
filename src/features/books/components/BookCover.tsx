@@ -1,14 +1,15 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import { Text } from "@/components/ui/Text";
 import { MediaImage } from "@/features/media";
-import { Colors, themedStyles } from "@/theme";
+import { Colors } from "@/theme";
 import type { Book } from "@/shared/types";
 import { coverFontStyle, resolveCover } from "../utils/cover";
 import { BookmarkRibbon } from "./Bookmark";
 
+import { styles } from './BookCover.styles';
 export interface BookCoverProps {
   book: Pick<Book, "id" | "title" | "coverImageUrl" | "coverStyle" | "bookmark"> & {
     isFavorite?: boolean;
@@ -141,105 +142,3 @@ export function BookCover({
     </View>
   );
 }
-
-const styles = themedStyles((_colors, Shadows) => ({
-  ribbon: {
-    end: "22%",
-  },
-  cover: {
-    width: "100%",
-    aspectRatio: 3 / 4,
-    borderTopRightRadius: 6,
-    borderBottomRightRadius: 6,
-    borderTopLeftRadius: 2,
-    borderBottomLeftRadius: 2,
-    overflow: "hidden",
-    boxShadow: Shadows.book,
-  },
-  title: {
-    textAlign: "center",
-  },
-  line: {
-    textAlign: "center",
-    opacity: 0.85,
-  },
-  rule: {
-    width: 24,
-    height: 1,
-  },
-  frame: {
-    flex: 1,
-    marginVertical: "7%",
-    marginEnd: "7%",
-    marginStart: "11%",
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    padding: "7%",
-  },
-  window: {
-    width: "86%",
-    aspectRatio: 1,
-    borderWidth: 1,
-    overflow: "hidden",
-    marginBottom: 2,
-  },
-  topPhoto: {
-    width: "100%",
-    height: "58%",
-  },
-  seam: {
-    height: 2,
-    width: "100%",
-  },
-  bottomLettering: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-    paddingHorizontal: "9%",
-    paddingStart: "12%",
-  },
-  scrim: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: "55%",
-  },
-  scrimBand: {
-    flex: 1,
-    backgroundColor: "#000000",
-  },
-  photoLettering: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: "9%",
-    paddingStart: "12%",
-    paddingBottom: "10%",
-  },
-  spine: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    start: 0,
-    width: "3.5%",
-    backgroundColor: "rgba(0, 0, 0, 0.18)",
-  },
-  heart: {
-    position: "absolute",
-    top: 8,
-    end: 8,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: "rgba(23, 26, 38, 0.55)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-}));

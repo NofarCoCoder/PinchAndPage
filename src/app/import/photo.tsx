@@ -1,11 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
-import { Typography, themedStyles, wash } from '@/theme';
 import { ImportHeader } from '@/features/import/components/ImportHeader';
 import { ImportError, MAX_IMPORT_PAGES, importDraftStore, importService } from '@/features/import';
 import { pickImagesFromLibrary, takePhotoWithCamera, type PickedMedia } from '@/features/media';
@@ -13,6 +12,7 @@ import { OfflineBanner } from '@/features/cooking';
 import { useTranslation } from 'react-i18next';
 import { translateMessage } from '@/i18n';
 
+import { styles } from '@/styles/screens/import/photo.styles';
 type Stage = 'idle' | 'uploading' | 'reading';
 
 export default function ImportPhotoScreen() {
@@ -179,42 +179,3 @@ function PageAction({ label, a11y, onPress, disabled }: { label: string; a11y: s
     </Pressable>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  safeArea: { flex: 1, backgroundColor: Colors.paper, ...wash(Colors) },
-  container: { padding: Typography.spacing.lg, maxWidth: 640, width: '100%', alignSelf: 'center' },
-  pages: { flexDirection: 'row', flexWrap: 'wrap', gap: Typography.spacing.md, marginBottom: Typography.spacing.md },
-  page: { width: 132, alignItems: 'center' },
-  thumb: { width: 132, height: 176, borderRadius: 8, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.surface },
-  pageLabel: { color: Colors.muted, marginTop: 4 },
-  pageActions: { flexDirection: 'row', gap: 4, marginTop: 2 },
-  pageAction: { minWidth: Typography.minTap, minHeight: Typography.minTap, alignItems: 'center', justifyContent: 'center' },
-  pageActionDisabled: { opacity: 0.35 },
-  pageActionText: { color: Colors.accent, fontSize: 20, fontWeight: '700' },
-  empty: {
-    alignItems: 'center',
-    padding: Typography.spacing.xl,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: Colors.border,
-    borderRadius: 12,
-    marginBottom: Typography.spacing.md,
-  },
-  emptyGlyph: { fontSize: 36, marginBottom: Typography.spacing.xs },
-  muted: { color: Colors.muted },
-  addRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Typography.spacing.sm },
-  addButton: { flexGrow: 1 },
-  errorBox: {
-    backgroundColor: Colors.notice,
-    borderColor: Colors.noticeBorder,
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: Typography.spacing.md,
-    marginTop: Typography.spacing.md,
-  },
-  errorText: { color: Colors.noticeInk },
-  progressBlock: { marginTop: Typography.spacing.md },
-  track: { height: 6, borderRadius: 3, backgroundColor: Colors.surface, marginTop: Typography.spacing.xs, overflow: 'hidden' },
-  fill: { height: 6, backgroundColor: Colors.accent },
-  submit: { marginTop: Typography.spacing.lg },
-}));

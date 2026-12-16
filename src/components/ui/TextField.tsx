@@ -2,9 +2,10 @@ import React from 'react';
 import { View, TextInput, ViewStyle, TextStyle } from 'react-native';
 import { useInputDirection } from '../../i18n';
 import { useTextScale } from '../../theme/scale';
-import { Colors, Typography, themedStyles } from '../../theme';
+import { Colors } from '../../theme';
 import { StyledText } from './Text';
 
+import { styles } from './TextField.styles';
 export interface TextFieldProps {
   label?: string;
   placeholder?: string;
@@ -84,36 +85,3 @@ export const TextField: React.FC<TextFieldProps> = ({
     </View>
   );
 };
-
-// iOS text fields: a soft grey fill (tertiarySystemFill), no outline, rounded
-// corners; it reads on both the grouped background and white cells.
-const styles = themedStyles((Colors) => ({
-  container: {
-    marginBottom: Typography.spacing.sm,
-  },
-  label: {
-    marginBottom: 6,
-    color: Colors.muted,
-    fontWeight: '500',
-  },
-  input: {
-    minHeight: 48,
-    paddingHorizontal: 14,
-    fontFamily: Typography.body,
-    fontSize: 17,
-    color: Colors.ink,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    borderRadius: Typography.radius.sm + 2,
-    borderCurve: 'continuous',
-    paddingVertical: 10,
-    backgroundColor: Colors.fill,
-  },
-  inputError: {
-    borderColor: Colors.error,
-  },
-  errorText: {
-    color: Colors.error,
-    marginTop: 4,
-  },
-}));

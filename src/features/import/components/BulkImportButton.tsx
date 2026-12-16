@@ -1,15 +1,15 @@
-import React from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Text } from '@/components/ui/Text';
-import { Colors, Typography, themedStyles, glass } from '@/theme';
+import { Colors } from '@/theme';
 import { useBooks } from '@/features/books';
 import { tapFeedback } from '@/lib/haptics';
 import { useBulkImports } from '../hooks/useBulkImports';
 import { bulkUploads, handledCount, type BatchProgress } from '../services/bulkImport';
 
+import { styles } from './BulkImportButton.styles';
 /**
  * One button per bulk photo import, on the Library. It fills from start to end
  * as the photos are read on the server (the app doesn't need to be open), and
@@ -100,77 +100,3 @@ function BulkImportButton({ batch, onDismiss }: { batch: BatchProgress; onDismis
     </View>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  stack: {
-    gap: Typography.spacing.sm,
-    marginBottom: Typography.spacing.md,
-  },
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 64,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.accentDeep,
-    ...glass(Colors),
-    overflow: 'hidden',
-  },
-  buttonDone: {
-    backgroundColor: Colors.accentDeep,
-  },
-  fill: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    start: 0,
-    backgroundColor: Colors.accentSoft,
-  },
-  body: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Typography.spacing.md,
-    paddingVertical: Typography.spacing.sm,
-    paddingHorizontal: Typography.spacing.md,
-  },
-  icon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.accentDeep,
-  },
-  iconDone: {
-    backgroundColor: Colors.success,
-  },
-  text: {
-    flex: 1,
-  },
-  title: {
-    color: Colors.ink,
-    fontWeight: '700',
-  },
-  titleDone: {
-    color: Colors.ivory,
-  },
-  subtitle: {
-    color: Colors.muted,
-    marginTop: 2,
-  },
-  subtitleDone: {
-    color: Colors.ivory,
-    opacity: 0.85,
-  },
-  count: {
-    fontFamily: Typography.heading,
-    fontSize: 16,
-    color: Colors.accent,
-  },
-  close: {
-    paddingHorizontal: Typography.spacing.md,
-    alignSelf: 'stretch',
-    justifyContent: 'center',
-  },
-}));

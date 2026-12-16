@@ -1,11 +1,10 @@
 import { BackLink } from '@/components/ui/BackLink';
-import React from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Text } from '@/components/ui/Text';
-import { Typography, themedStyles } from '@/theme';
 import { useTranslation } from 'react-i18next';
 
+import { styles } from './ImportHeader.styles';
 export interface ImportHeaderProps {
   kicker: string;
   title: string;
@@ -33,26 +32,3 @@ export function ImportHeader({ kicker, title, subtitle, backLabel }: ImportHeade
     </View>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  wrapper: {
-    marginBottom: Typography.spacing.lg,
-  },
-  back: {
-    minHeight: Typography.minTap,
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-    marginBottom: Typography.spacing.sm,
-  },
-  backText: {
-    color: Colors.accent,
-    fontWeight: '700',
-  },
-  title: {
-    color: Colors.ink,
-  },
-  subtitle: {
-    color: Colors.muted,
-    marginTop: Typography.spacing.xs,
-  },
-}));

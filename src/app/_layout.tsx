@@ -11,31 +11,28 @@ import { ShareIntentHandler } from "@/features/import";
 import { PhotoReminderHost } from "@/features/cooking";
 import { startLockScreenTimers } from "@/features/cooking/timers/lockScreen";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import {
-  Colors,
-  getActiveFont,
-  getActivePalette,
-  getActiveScheme,
-  setActiveFont,
-  setActivePalette,
-  setActiveCustomColor,
-  getActiveCustomColor,
-  setActiveScheme,
-  themedStyles,
-  useAppFonts,
-} from "@/theme";
+import { Colors, getActiveFont, getActivePalette, getActiveScheme, setActiveFont, setActivePalette, setActiveCustomColor, getActiveCustomColor, setActiveScheme, useAppFonts } from "@/theme";
 import { initLook, isLookReady, useLook } from "@/theme/look";
 import { rememberAfterSignIn, takeAfterSignIn } from "@/features/auth/pendingRedirect";
 import { initAppearance, isAppearanceReady, useResolvedScheme } from "@/theme/appearance";
 import { StatusBar } from "expo-status-bar";
 import {
   QUERY_CACHE_MAX_AGE,
+  afterCacheRestored,
   queryClient,
   queryPersister,
 } from "@/lib/queryClient";
 import { isSupabaseConfigured, supabaseConfigError } from "@/lib/supabase";
 import { initLanguage, useLayoutDirection } from "@/i18n";
 import { useTranslation } from "react-i18next";
+import { enableScreens } from "react-native-screens";
+
+import { styles } from '@/styles/screens/_layout.styles';
+// The website keeps every tab and screen mounted. Without this, the ones you
+// left are only pushed behind and, with the see-through glass backgrounds, the
+// Library, Search and Favorites tabs all show through one another. With it, the
+// screens you are not looking at are hidden (display: none), as on the phone.
+if (Platform.OS === "web") enableScreens(true);
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -167,6 +164,7 @@ export default function RootLayout() {
             persister: queryPersister,
             maxAge: QUERY_CACHE_MAX_AGE,
           }}
+          onSuccess={afterCacheRestored}
         >
           <AuthProvider>
             <StatusBar style={scheme === "dark" ? "light" : "dark"} />
@@ -177,26 +175,3 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  root: {
-    flex: 1,
-  },
-  bootLoader: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.paper,
-    padding: 24,
-  },
-  setupTitle: {
-    color: Colors.ink,
-    marginBottom: 8,
-    textAlign: "center",
-  },
-  setupText: {
-    color: Colors.muted,
-    textAlign: "center",
-    maxWidth: 480,
-  },
-}));

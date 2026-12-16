@@ -1,10 +1,10 @@
-import React from 'react';
 import { ActivityIndicator, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Image, type ImageContentFit, type ImageStyle } from 'expo-image';
 import { Text } from '@/components/ui/Text';
-import { Colors, themedStyles } from '@/theme';
+import { Colors } from '@/theme';
 import { useMediaUrl } from '../hooks/useMediaUrl';
 
+import { styles } from './MediaImage.styles';
 export interface MediaImageProps {
   /** Stored media URL (from the database) or a local file URI. */
   url?: string | null;
@@ -53,14 +53,3 @@ export function MediaImage({
     />
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  placeholder: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.surface,
-  },
-  placeholderText: {
-    color: Colors.muted,
-  },
-}));

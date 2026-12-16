@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
@@ -7,12 +7,13 @@ import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
-import { Colors, Typography, themedStyles, wash } from '@/theme';
+import { Colors } from '@/theme';
 import { ImportHeader } from '@/features/import/components/ImportHeader';
 import { ImportError, importDraftStore, importService } from '@/features/import';
 import { OfflineBanner } from '@/features/cooking';
 import { translateMessage } from '@/i18n';
 
+import { styles } from '@/styles/screens/import/text.styles';
 /** Paste a whole recipe; it comes back split into title, ingredients and steps for review. */
 export default function ImportTextScreen() {
   const router = useRouter();
@@ -115,27 +116,3 @@ export default function ImportTextScreen() {
     </SafeAreaView>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  safeArea: { flex: 1, backgroundColor: Colors.paper, ...wash(Colors) },
-  container: { padding: Typography.spacing.lg, maxWidth: 640, width: '100%', alignSelf: 'center' },
-  pasteButton: { alignSelf: 'flex-start', marginBottom: Typography.spacing.md },
-  textArea: { minHeight: 260, textAlignVertical: 'top' },
-  errorBox: {
-    backgroundColor: Colors.notice,
-    borderColor: Colors.noticeBorder,
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: Typography.spacing.md,
-    marginVertical: Typography.spacing.sm,
-  },
-  errorText: { color: Colors.noticeInk },
-  progress: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Typography.spacing.sm,
-    marginVertical: Typography.spacing.md,
-  },
-  progressText: { color: Colors.muted, flex: 1 },
-  submit: { marginTop: Typography.spacing.md },
-}));

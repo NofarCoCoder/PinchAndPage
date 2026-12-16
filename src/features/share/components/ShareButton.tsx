@@ -1,13 +1,14 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Share } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
-import { Colors, themedStyles } from '@/theme';
+import { Colors } from '@/theme';
 import { tapFeedback } from '@/lib/haptics';
 import { showMessage } from '@/lib/dialogs';
 import { shareService, type ShareKind } from '../services/shareService';
 import { shareUrl } from '../services/shareLinks';
 
+import { styles } from './ShareButton.styles';
 /** Copies text on the website; true when it worked. */
 async function copyOnWeb(text: string): Promise<boolean> {
   try {
@@ -64,20 +65,3 @@ export function ShareButton({ kind, targetId, title, tone = 'plain' }: { kind: S
     </Pressable>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  button: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.fill,
-  },
-  onPhoto: {
-    backgroundColor: Colors.glassStrong,
-  },
-  pressed: {
-    opacity: 0.6,
-  },
-}));

@@ -1,14 +1,15 @@
-import React, { useState } from 'react';
-import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
-import { Colors, Typography, themedStyles } from '@/theme';
+import { Colors } from '@/theme';
 import { isVideoUrl } from '../constants';
 import { useMediaUrl } from '../hooks/useMediaUrl';
 import { MediaImage } from './MediaImage';
 import { useTranslation } from 'react-i18next';
 
+import { styles } from './MediaGallery.styles';
 export interface MediaGalleryProps {
   urls?: string[];
   height?: number;
@@ -130,73 +131,3 @@ export function MediaGallery({ urls, height = 220 }: MediaGalleryProps) {
     </View>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  container: {
-    marginBottom: Typography.spacing.lg,
-  },
-  track: {
-    flexDirection: 'row',
-  },
-  tile: {
-    height: '100%',
-    borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  image: {
-    width: '100%',
-    height: '100%',
-  },
-  videoTile: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.night,
-    borderColor: Colors.night,
-  },
-  playGlyph: {
-    color: Colors.ivory,
-    fontSize: 34,
-    marginBottom: 4,
-  },
-  videoLabel: {
-    color: Colors.ivory,
-    fontWeight: '600',
-  },
-  hint: {
-    color: Colors.muted,
-    marginTop: 6,
-    textAlign: 'center',
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.85)',
-    justifyContent: 'center',
-    padding: Typography.spacing.md,
-  },
-  modalCard: {
-    backgroundColor: Colors.ink,
-    borderRadius: 12,
-    padding: Typography.spacing.md,
-    ...Platform.select({
-      web: { maxWidth: 720, width: '100%', alignSelf: 'center' as const },
-    }),
-  },
-  videoView: {
-    width: '100%',
-    aspectRatio: 16 / 9,
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  videoPending: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: Typography.spacing.md,
-  },
-  closeButton: {
-    marginTop: Typography.spacing.md,
-    borderColor: Colors.paper,
-  },
-}));

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
@@ -6,7 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
-import { Colors, Typography, themedStyles, wash } from '@/theme';
+import { Colors } from '@/theme';
 import { ImportHeader } from '@/features/import/components/ImportHeader';
 import { findSharedUrl, looksLikeLink } from '@/features/import/utils/sharedUrl';
 import { ImportError, importDraftStore, importService } from '@/features/import';
@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { translateMessage } from '@/i18n';
 import { shareTokenFrom } from '@/features/share';
 
+import { styles } from '@/styles/screens/import/link.styles';
 /** Errors after which typing the recipe in is the sensible next step. */
 const OFFER_MANUAL = new Set([
   'no_structured_recipe',
@@ -199,28 +200,3 @@ export default function ImportLinkScreen() {
     </SafeAreaView>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  safeArea: { flex: 1, backgroundColor: Colors.paper, ...wash(Colors) },
-  container: { padding: Typography.spacing.lg, maxWidth: 640, width: '100%', alignSelf: 'center' },
-  pasteButton: { alignSelf: 'flex-start', marginBottom: Typography.spacing.sm },
-  errorBox: {
-    backgroundColor: Colors.notice,
-    borderColor: Colors.noticeBorder,
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: Typography.spacing.md,
-    marginVertical: Typography.spacing.sm,
-  },
-  errorText: { color: Colors.noticeInk },
-  errorActions: { flexDirection: 'row', flexWrap: 'wrap', gap: Typography.spacing.sm },
-  inlineButton: { alignSelf: 'flex-start', marginTop: Typography.spacing.sm },
-  progress: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Typography.spacing.sm,
-    marginVertical: Typography.spacing.md,
-  },
-  progressText: { color: Colors.muted, flex: 1 },
-  submit: { marginTop: Typography.spacing.md },
-}));

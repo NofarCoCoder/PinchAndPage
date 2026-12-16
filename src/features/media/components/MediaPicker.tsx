@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { View, ActivityIndicator, Platform } from 'react-native';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
-import { Colors, Typography, themedStyles } from '@/theme';
+import { Colors } from '@/theme';
 import { MEDIA_LIMITS, formatFileSize } from '../constants';
 import { useTranslation } from 'react-i18next';
 import { translateMessage } from '@/i18n';
@@ -15,6 +15,7 @@ import {
   type PickedMedia,
 } from '../services/mediaService';
 
+import { styles } from './MediaPicker.styles';
 export interface MediaPickerProps {
   /** Storage location: `covers` or `recipe-media/<subpath>`. */
   folder: string;
@@ -167,59 +168,3 @@ export function MediaPicker({
     </View>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  container: {
-    marginBottom: Typography.spacing.md,
-  },
-  label: {
-    color: Colors.ink,
-    fontWeight: '500',
-    marginBottom: 6,
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    gap: Typography.spacing.sm,
-  },
-  secondRow: {
-    marginTop: Typography.spacing.sm,
-  },
-  pickerButton: {
-    flex: 1,
-    paddingHorizontal: 8,
-    minHeight: Typography.minTap,
-  },
-  pickerButtonText: {
-    fontSize: 14,
-  },
-  statusBlock: {
-    marginTop: Typography.spacing.sm,
-    gap: 6,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Typography.spacing.sm,
-  },
-  progressTrack: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: Colors.border,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: Colors.accent,
-  },
-  statusText: {
-    color: Colors.muted,
-  },
-  errorText: {
-    color: Colors.error,
-    marginTop: Typography.spacing.sm,
-  },
-  hint: {
-    color: Colors.muted,
-    marginTop: 6,
-  },
-}));

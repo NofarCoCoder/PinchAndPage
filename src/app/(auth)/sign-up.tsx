@@ -1,14 +1,14 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
 import { Button } from '@/components/ui/Button';
-import { Typography, themedStyles } from '@/theme';
 import { useAuth } from '@/features/auth';
 import { useTranslation } from 'react-i18next';
 import { AuthShell } from '@/features/auth/components/AuthShell';
 
+import { styles } from '@/styles/screens/(auth)/sign-up.styles';
 export default function SignUpScreen() {
   const router = useRouter();
   const { signUp, signInWithOAuth } = useAuth();
@@ -19,7 +19,6 @@ export default function SignUpScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [socialLoading, setSocialLoading] = useState<'google' | null>(null);
 
@@ -49,12 +48,11 @@ export default function SignUpScreen() {
 
   const handleSignUp = async () => {
     setErrorMessage(null);
-    setInfoMessage(null);
 
     if (!validate()) return;
 
     setIsSubmitting(true);
-    const { error } = await signUp({
+    const { error, needsConfirmation } = await signUp({
       email,
       password,
       fullName: fullName.trim(),
@@ -64,9 +62,11 @@ export default function SignUpScreen() {
 
     if (error) {
       setErrorMessage(error.message || t('auth.errors.signUpFailed'));
-    } else {
-      setInfoMessage(t('auth.signUp.created'));
+    } else if (needsConfirmation) {
+      // Straight to sign-in, with the email filled in and a "check your inbox" note.
+      router.replace({ pathname: '/sign-in', params: { confirm: email.trim() } });
     }
+    // Otherwise the account is signed in and the app opens the library by itself.
   };
 
   const handleSocialSignIn = async (provider: 'google') => {
@@ -101,14 +101,6 @@ export default function SignUpScreen() {
               <View style={styles.errorBanner} accessibilityRole="alert">
                 <Text variant="bodySmall" style={styles.errorBannerText}>
                   {errorMessage}
-                </Text>
-              </View>
-            ) : null}
-
-            {infoMessage ? (
-              <View style={styles.infoBanner}>
-                <Text variant="bodySmall" style={styles.infoBannerText}>
-                  {infoMessage}
                 </Text>
               </View>
             ) : null}
@@ -211,97 +203,3 @@ export default function SignUpScreen() {
     </AuthShell>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  // Compact, so the whole form fits on the screen without scrolling.
-  header: {
-    marginBottom: Typography.spacing.md,
-  },
-  brand: {
-    fontFamily: Typography.serif,
-    fontSize: 17,
-    lineHeight: 22,
-    color: Colors.accent,
-    marginBottom: 2,
-  },
-  title: {
-    color: Colors.ink,
-    fontSize: 28,
-    lineHeight: 34,
-    marginBottom: 2,
-  },
-  subtitle: {
-    color: Colors.muted,
-  },
-  // The form sits straight on the page; the page is the card.
-  formCard: {},
-  inputGroup: {
-    marginBottom: 0,
-  },
-  buttonContainer: {
-    marginTop: Typography.spacing.xs,
-  },
-  dividerContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: 12,
-    gap: Typography.spacing.sm,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: Colors.border,
-  },
-  dividerText: {
-    color: Colors.muted,
-    fontWeight: '600',
-  },
-  socialButtonsGroup: {
-    gap: Typography.spacing.sm,
-  },
-  socialButton: {
-    minHeight: 48,
-  },
-  errorBanner: {
-    backgroundColor: Colors.errorSoft,
-    borderWidth: 1,
-    borderColor: Colors.errorBorder,
-    borderRadius: 8,
-    padding: Typography.spacing.sm,
-    marginBottom: Typography.spacing.md,
-  },
-  errorBannerText: {
-    color: Colors.error,
-  },
-  infoBanner: {
-    backgroundColor: Colors.successSoft,
-    borderWidth: 1,
-    borderColor: Colors.successBorder,
-    borderRadius: 8,
-    padding: Typography.spacing.sm,
-    marginBottom: Typography.spacing.md,
-  },
-  infoBannerText: {
-    color: Colors.success,
-  },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: Typography.spacing.sm,
-    gap: Typography.spacing.xs,
-  },
-  footerPrompt: {
-    color: Colors.muted,
-  },
-  linkButton: {
-    minHeight: Typography.minTap,
-    justifyContent: 'center',
-    paddingHorizontal: Typography.spacing.xs,
-  },
-  linkText: {
-    color: Colors.accent,
-    fontWeight: '700',
-    textDecorationLine: 'underline',
-  },
-}));

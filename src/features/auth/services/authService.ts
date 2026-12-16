@@ -3,6 +3,7 @@ import { Profile } from '@/shared/types';
 import { FunctionsHttpError, Session, User } from '@supabase/supabase-js';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
+import { siteOrigin } from '@/lib/site';
 import i18n, { translateMessage } from '@/i18n';
 
 /** Must be listed exactly in Supabase → Authentication → URL Configuration → Redirect URLs. */
@@ -26,6 +27,16 @@ export interface AuthResponse {
   user: User | null;
   session: Session | null;
   error: Error | null;
+  /** Signed up, but the email address must be confirmed before signing in. */
+  needsConfirmation?: boolean;
+}
+
+/** `error.name` when someone signs in before confirming their email. */
+export const EMAIL_NOT_CONFIRMED = 'EmailNotConfirmed';
+
+/** Where the link in the confirmation email sends people: the sign-in page, which signs them in. */
+function confirmationRedirect(): string {
+  return `${siteOrigin()}/sign-in`;
 }
 
 const supabaseHost = (process.env.EXPO_PUBLIC_SUPABASE_URL || '')
@@ -45,14 +56,21 @@ function connectionError(): Error {
 const KNOWN_AUTH_MESSAGES: [RegExp, string][] = [
   [/invalid login credentials/i, 'auth.errors.invalidCredentials'],
   [/email not confirmed/i, 'auth.errors.emailNotConfirmed'],
+  [/email rate limit exceeded/i, 'auth.errors.emailLimit'],
   [/already (been )?registered|already exists/i, 'auth.errors.alreadyRegistered'],
   [/password should be at least/i, 'auth.errors.passwordShort'],
   [/unable to validate email|invalid email/i, 'auth.errors.emailInvalid'],
 ];
 
 function localizeAuthError(error: Error): Error {
+  // "For security purposes, you can only request this after 39 seconds."
+  const wait = error.message.match(/only request this after (\d+) seconds?/i);
+  if (wait) return new Error(i18n.t('auth.errors.waitSeconds', { count: Number(wait[1]) }));
   const match = KNOWN_AUTH_MESSAGES.find(([pattern]) => pattern.test(error.message));
-  return match ? new Error(i18n.t(match[1])) : error;
+  if (!match) return error;
+  const localized = new Error(i18n.t(match[1]));
+  if (match[1] === 'auth.errors.emailNotConfirmed') localized.name = EMAIL_NOT_CONFIRMED;
+  return localized;
 }
 
 function toAuthError(error: unknown, fallback: string): Error {
@@ -121,6 +139,7 @@ export const authService = {
         email: trimmedEmail,
         password,
         options: {
+          emailRedirectTo: confirmationRedirect(),
           data: {
             username: derivedUsername,
             full_name: fullName?.trim() || derivedUsername,
@@ -144,13 +163,30 @@ export const authService = {
         }
       }
 
-      return { user: data.user, session: data.session, error: null };
+      // No session means Supabase sent a confirmation email first.
+      return { user: data.user, session: data.session, error: null, needsConfirmation: !data.session };
     } catch (err) {
       return {
         user: null,
         session: null,
         error: toAuthError(err, 'An unexpected error occurred during sign up'),
       };
+    }
+  },
+
+  /**
+   * Sends the confirmation email again (for someone who never got it, or lost it).
+   */
+  async resendConfirmation(email: string): Promise<{ error: Error | null }> {
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: { emailRedirectTo: confirmationRedirect() },
+      });
+      return { error: error ? toAuthError(error, 'Unable to send the email') : null };
+    } catch (err) {
+      return { error: toAuthError(err, 'Unable to send the email') };
     }
   },
 

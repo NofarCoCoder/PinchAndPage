@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -7,13 +7,14 @@ import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Colors, Typography, themedStyles, wash, glass } from '@/theme';
+import { Colors } from '@/theme';
 import { ImportHeader } from '@/features/import/components/ImportHeader';
 import { ImportError, importDraftStore, importService } from '@/features/import';
 import { pickVideoFromLibrary, recordVideoWithCamera, type PickedMedia } from '@/features/media';
 import { OfflineBanner } from '@/features/cooking';
 import { translateMessage } from '@/i18n';
 
+import { styles } from '@/styles/screens/import/video.styles';
 type Stage = 'idle' | 'uploading' | 'reading';
 
 /**
@@ -160,54 +161,3 @@ export default function ImportVideoScreen() {
     </SafeAreaView>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  safeArea: { flex: 1, backgroundColor: Colors.paper, ...wash(Colors) },
-  container: { padding: Typography.spacing.lg, maxWidth: 640, width: '100%', alignSelf: 'center' },
-  sources: { flexDirection: 'row', gap: Typography.spacing.md, marginBottom: Typography.spacing.lg },
-  source: {
-    flex: 1,
-    alignItems: 'center',
-    gap: Typography.spacing.sm,
-    paddingVertical: Typography.spacing.lg,
-    borderRadius: Typography.radius.md,
-    ...glass(Colors),
-    borderWidth: 1,
-    borderColor: Colors.glassBorder,
-  },
-  sourceText: { color: Colors.ink, fontWeight: '600', textAlign: 'center' },
-  picked: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Typography.spacing.md,
-    padding: Typography.spacing.md,
-    borderRadius: Typography.radius.md,
-    backgroundColor: Colors.buttonSecondary,
-    marginBottom: Typography.spacing.lg,
-  },
-  pickedText: { flex: 1 },
-  pickedTitle: { color: Colors.ink, fontWeight: '700' },
-  muted: { color: Colors.muted },
-  remove: {
-    width: Typography.minTap,
-    height: Typography.minTap,
-    borderRadius: Typography.minTap / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  removeGlyph: { color: Colors.ink },
-  pressed: { opacity: 0.75 },
-  tip: { color: Colors.muted, marginTop: -Typography.spacing.xs },
-  errorBox: {
-    backgroundColor: Colors.notice,
-    borderColor: Colors.noticeBorder,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: Typography.spacing.md,
-    marginVertical: Typography.spacing.sm,
-  },
-  errorText: { color: Colors.noticeInk },
-  progress: { flexDirection: 'row', alignItems: 'center', gap: Typography.spacing.sm, marginVertical: Typography.spacing.md },
-  progressText: { color: Colors.muted, flex: 1 },
-  submit: { marginTop: Typography.spacing.md },
-}));

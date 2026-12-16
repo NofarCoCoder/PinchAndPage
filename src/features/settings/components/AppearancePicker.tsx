@@ -3,11 +3,12 @@ import { Pressable, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/ui/Text';
-import { Colors, themedStyles } from '@/theme';
+import { Colors } from '@/theme';
 import { setAppearancePreference, useAppearancePreference, type AppearancePreference } from '@/theme/appearance';
 import { tapFeedback } from '@/lib/haptics';
 import { reopenMenuAfterRedraw } from './menuReopen';
 
+import { styles } from './AppearancePicker.styles';
 const OPTIONS: { value: AppearancePreference; icon: React.ComponentProps<typeof Ionicons>['name']; label: string }[] = [
   { value: 'system', icon: 'phone-portrait-outline', label: 'settings.appearanceSystem' },
   { value: 'light', icon: 'sunny-outline', label: 'settings.appearanceLight' },
@@ -45,36 +46,3 @@ export function AppearancePicker() {
     </View>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  row: {
-    flexDirection: 'row',
-    padding: 2,
-    borderRadius: 9,
-    borderCurve: 'continuous',
-    backgroundColor: Colors.surface,
-  },
-  option: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    minHeight: 52,
-    borderRadius: 7,
-    borderCurve: 'continuous',
-  },
-  optionSelected: {
-    backgroundColor: Colors.thumb,
-    boxShadow: '0px 3px 8px rgba(0, 0, 0, 0.12), 0px 3px 1px rgba(0, 0, 0, 0.04)',
-  },
-  pressed: {
-    opacity: 0.8,
-  },
-  text: {
-    color: Colors.ink,
-    fontWeight: '600',
-  },
-  textSelected: {
-    color: Colors.ink,
-  },
-}));

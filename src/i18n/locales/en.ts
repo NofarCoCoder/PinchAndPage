@@ -2,6 +2,15 @@
 const en = {
   auth: {
     appName: "Pinch & Page",
+    confirm: {
+      body: "We sent a confirmation link to {{email}}. Open it, then sign in here. Not there after a few minutes? Look in Spam and Promotions.",
+      resend: "Send the email again",
+      resendIn_one: "Send again in 1 second",
+      resendIn_other: "Send again in {{count}} seconds",
+      sending: "Sending…",
+      sent: "Sent again. It can take a minute to arrive.",
+      title: "Check your email to finish",
+    },
     cover: {
       cook: "Cook step by step, with timers",
       import: "Recipes from links, photos and videos",
@@ -13,7 +22,8 @@ const en = {
       alreadyRegistered: "An account with this email already exists. Try signing in.",
       connection: "Can’t reach the server. Check your internet connection and try again.",
       emailInvalid: "Please enter a valid email address.",
-      emailNotConfirmed: "Please confirm your email address first — check your inbox.",
+      emailLimit: "Too many emails were sent just now. Please try again in an hour.",
+      emailNotConfirmed: "Your email isn’t confirmed yet.",
       emailRequired: "Please enter your email address.",
       invalidCredentials: "Incorrect email or password.",
       nameRequired: "Please enter your name.",
@@ -23,6 +33,8 @@ const en = {
       signInFailed: "Unable to sign in. Please verify your credentials.",
       signUpFailed: "Registration failed. Please try again.",
       socialFailed: "Unable to sign in with Google.",
+      waitSeconds_one: "Please wait 1 second and try again.",
+      waitSeconds_other: "Please wait {{count}} seconds and try again.",
     },
     google: "Continue with Google",
     passwordLabel: "Password",
@@ -38,7 +50,6 @@ const en = {
     },
     signUp: {
       confirmLabel: "Confirm password",
-      created: "Account created! If email confirmation is required, please check your inbox.",
       divider: "or",
       haveAccount: "Already have an account?",
       kicker: "Your family cookbook",

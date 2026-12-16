@@ -103,6 +103,26 @@ async function clickTestId(id) {
 
 const mockLog = async () => (await fetch(`${MOCK}/__log`)).json();
 
+/** The photos saved on a recipe, by title. */
+async function recipePhotos(title) {
+  const recipe = (await mockLog()).tables.recipes.find((r) => r.title === title);
+  return recipe?.media_urls ?? [];
+}
+/** Fails unless the recipe gained one photo, stored in the signed-in person's own folder. */
+async function expectNewPhoto(title, before) {
+  let after = before;
+  for (let i = 0; i < 40 && after.length === before.length; i++) {
+    await new Promise((r) => setTimeout(r, 250));
+    after = await recipePhotos(title);
+  }
+  if (after.length !== before.length + 1) throw new Error(`"${title}" should have ${before.length + 1} photos, has ${after.length}`);
+  const added = decodeURIComponent(after.find((url) => !before.includes(url)));
+  const { objects } = await mockLog();
+  const stored = objects.find((key) => added.includes(key));
+  if (!stored) throw new Error(`the new photo is not in storage: ${added}`);
+  if (!/^recipe-media\/[0-9a-f-]{36}\//.test(stored)) throw new Error(`photo saved outside the user's folder: ${stored}`);
+}
+
 try {
   await step('signed-out visitors are sent to sign-in', async () => {
     await page.goto(APP, { waitUntil: 'networkidle0' });
@@ -495,6 +515,14 @@ try {
     await shot('07d-cooking-finished');
     const reminder = await page.evaluate(() => localStorage.getItem('pinchandpage.photoReminder'));
     if (!reminder || !reminder.includes('Shakshuka')) throw new Error(`photo reminder not set: ${reminder}`);
+
+    // "Take a photo now" uploads the dish photo into the recipe (on the web it opens the file picker).
+    const photosBefore = await recipePhotos('Shakshuka');
+    const [dishChooser] = await Promise.all([page.waitForFileChooser({ timeout: 15000 }), clickTestId('cook-photo-now')]);
+    await dishChooser.accept([path.resolve('e2e/fixture-cover.png')]);
+    await page.waitForSelector('[data-testid="cook-photo-saved"]', { visible: true, timeout: 20000 });
+    await expectNewPhoto('Shakshuka', photosBefore);
+    await shot('07e-cooking-photo-saved');
     await clickTestId('cook-finished-back');
     await waitForText('Cover and cook 3 seconds.');
     await clickTestId('cook-back');
@@ -520,9 +548,63 @@ try {
     await shot('08-favorites');
   });
 
+  await step('switching tabs shows one tab at a time (hidden tabs must not show through)', async () => {
+    await page.goto(APP, { waitUntil: 'networkidle0' });
+    await page.waitForSelector('[data-testid="library-add-recipe"]', { visible: true, timeout: 10000 });
+    // Only the focused tab may be painted: everything else is display:none, not just pushed behind.
+    const paintedScreens = () =>
+      page.evaluate(() =>
+        ['library-add-recipe', 'search-input', 'favorites-screen']
+          .map((id) => [id, document.querySelector(`[data-testid="${id}"]`)])
+          .filter(([, node]) => node && node.getClientRects().length > 0)
+          .map(([id]) => id)
+      );
+    for (const [tab, expected] of [['Search', 'search-input'], ['Favorites', 'favorites-screen'], ['Library', 'library-add-recipe'], ['Favorites', 'favorites-screen'], ['Search', 'search-input']]) {
+      await page.click(`a[href="${{ Library: '/', Search: '/search', Favorites: '/favorites' }[tab]}"]`);
+      await new Promise((r) => setTimeout(r, 500));
+      const painted = await paintedScreens();
+      if (painted.length !== 1 || painted[0] !== expected) throw new Error(`after opening ${tab}, painted screens: ${painted.join(', ') || 'none'}`);
+    }
+    await shot('08b-tabs-switch');
+  });
+
   await step('session survives a full reload (restored from storage)', async () => {
     await page.goto(APP, { waitUntil: 'networkidle0' });
     await page.waitForSelector('[aria-label="Open cookbook Grandma\'s Kitchen"]', { timeout: 15000 });
+  });
+
+  await step('the photo reminder after cooking adds the dish photo when you pick one', async () => {
+    const { tables } = await mockLog();
+    const recipe = tables.recipes.find((r) => r.title === 'Shakshuka');
+    // Pretend the cooking finished 11 minutes ago, so the reminder is due now.
+    await page.evaluate((r) => {
+      localStorage.setItem('pinchandpage.photoReminder', JSON.stringify({ recipeId: r.id, recipeTitle: r.title, bookId: r.book_id, finishedAt: Date.now() - 11 * 60 * 1000 }));
+    }, recipe);
+    await page.goto(APP, { waitUntil: 'networkidle0' });
+    await page.waitForSelector('[data-testid="photo-reminder"]', { visible: true, timeout: 15000 });
+    await shot('07f-photo-reminder');
+    const before = await recipePhotos('Shakshuka');
+    const [chooser] = await Promise.all([page.waitForFileChooser({ timeout: 15000 }), clickTestId('photo-reminder-library')]);
+    await chooser.accept([path.resolve('e2e/fixture-cover.png')]);
+    await page.waitForFunction(() => !document.querySelector('[data-testid="photo-reminder"]'), { timeout: 20000 });
+    await expectNewPhoto('Shakshuka', before);
+    const left = await page.evaluate(() => localStorage.getItem('pinchandpage.photoReminder'));
+    if (left && left !== 'null') throw new Error(`the reminder should be cleared after adding the photo: ${left}`);
+  });
+
+  await step('adding a photo in the recipe form saves it with the recipe', async () => {
+    await page.goto(APP, { waitUntil: 'networkidle0' });
+    await clickText("Open cookbook Grandma's Kitchen");
+    await clickText('Shakshuka', { exact: false });
+    await clickText('Edit recipe');
+    const before = await recipePhotos('Shakshuka');
+    const [chooser] = await Promise.all([page.waitForFileChooser({ timeout: 15000 }), clickTestId('media-pick-photo')]);
+    await chooser.accept([path.resolve('e2e/fixture-cover.png')]);
+    await new Promise((r) => setTimeout(r, 1500));
+    await shot('09a-recipe-form-photo');
+    await clickText('Save changes');
+    await expectNewPhoto('Shakshuka', before);
+    await page.goto(APP, { waitUntil: 'networkidle0' });
   });
 
   await step('editing a recipe saves the change', async () => {
@@ -976,9 +1058,13 @@ try {
   });
 
   await step('deleting a cookbook asks first, then empties the shelves', async () => {
-    await page.goto(APP, { waitUntil: 'networkidle0' });
-    await clickText("Open cookbook Grandma's Kitchen");
-    await clickText('Delete cookbook');
+    // The sharing step added a copy of this cookbook, so there are two to delete.
+    for (let copy = 0; copy < 2; copy++) {
+      await page.goto(APP, { waitUntil: 'networkidle0' });
+      await clickText("Open cookbook Grandma's Kitchen");
+      await clickText('Delete cookbook');
+      await page.waitForFunction(() => !location.pathname.startsWith('/books/'), { timeout: 15000 });
+    }
     await waitForText('No cookbooks yet');
     await shot('09-after-delete');
   });
@@ -1050,6 +1136,72 @@ try {
   const unexpected = consoleErrors.filter(
     (e) => !/Failed to load resource|ERR_INTERNET_DISCONNECTED|net::ERR|Invalid login credentials|Incorrect email/.test(e)
   );
+  await step('registering a new account opens an empty library, and the same email cannot register twice', async () => {
+    await page.goto(`${APP}/sign-up`, { waitUntil: 'networkidle0' });
+    await typeInto('Julia Child', 'New Cook');
+    await typeInto('you@example.com', 'newcook@pinchandpage.test');
+    const passwords = await page.$$('[placeholder="••••••••"]');
+    if (passwords.length !== 2) throw new Error(`expected a password and a confirm box, found ${passwords.length}`);
+    await passwords[0].type('a-long-new-password');
+    await passwords[1].type('a-long-new-password');
+    await shot('01b-sign-up-filled');
+    await clickText('Create account');
+    await page.waitForFunction(() => location.pathname === '/', { timeout: 20000 });
+    await waitForText('No cookbooks yet');
+    const { tables } = await mockLog();
+    if (!tables.profiles.some((p) => p.username === 'New Cook')) throw new Error('the new account has no profile with its name');
+    await shot('01c-signed-up');
+    // Sign out, then try the same email again.
+    await clickTestId('menu-open');
+    await clickTestId('profile-sign-out');
+    await waitForText('Sign in to open your cookbooks.');
+    await page.goto(`${APP}/sign-up`, { waitUntil: 'networkidle0' });
+    await typeInto('Julia Child', 'Someone Else');
+    await typeInto('you@example.com', 'newcook@pinchandpage.test');
+    const again = await page.$$('[placeholder="••••••••"]');
+    await again[0].type('another-password-1');
+    await again[1].type('another-password-1');
+    await clickText('Create account');
+    await waitForText('An account with this email already exists. Try signing in.');
+  });
+
+  await step('registering with email confirmation goes to sign-in with a check-your-email note and a resend button', async () => {
+    const email = 'cook+confirm@pinchandpage.test';
+    await page.goto(`${APP}/sign-up`, { waitUntil: 'networkidle0' });
+    await typeInto('Julia Child', 'Confirm Cook');
+    await typeInto('you@example.com', email);
+    const boxes = await page.$$('[placeholder="••••••••"]');
+    await boxes[0].type('a-long-new-password');
+    await boxes[1].type('a-long-new-password');
+    await clickText('Create account');
+    // Back on sign-in at once, with the address filled in and the note showing.
+    await page.waitForFunction(() => location.pathname === '/sign-in', { timeout: 15000 });
+    await page.waitForSelector('[data-testid="confirm-email-notice"]', { visible: true, timeout: 10000 });
+    await waitForText(`We sent a confirmation link to ${email}`);
+    const filled = await page.$eval('[placeholder="you@example.com"]', (el) => el.value);
+    if (filled !== email) throw new Error(`the email should be filled in, found "${filled}"`);
+    const { log } = await mockLog();
+    const sent = log.find((entry) => entry.op === 'confirmation-email' && entry.email === email);
+    if (!sent) throw new Error('no confirmation email was requested');
+    if (!/\/sign-in$/.test(sent.redirect ?? '')) throw new Error(`the email link should come back to sign-in, goes to ${sent.redirect}`);
+    // The resend button waits a minute first (Supabase refuses sooner).
+    await waitForText('Send again in');
+    await shot('01d-check-your-email');
+    // Signing in before confirming keeps the note instead of a dead end.
+    await typeInto('••••••••', 'a-long-new-password');
+    await clickText('Sign in');
+    await page.waitForSelector('[data-testid="confirm-email-notice"]', { visible: true, timeout: 10000 });
+    if (await page.evaluate(() => location.pathname !== '/sign-in')) throw new Error('an unconfirmed account must not get in');
+    // After the link in the email is opened, the same sign-in works.
+    await fetch(`${MOCK}/__confirm?email=${encodeURIComponent(email)}`);
+    await clickText('Sign in');
+    await page.waitForFunction(() => location.pathname === '/', { timeout: 20000 });
+    await waitForText('No cookbooks yet');
+    await clickTestId('menu-open');
+    await clickTestId('profile-sign-out');
+    await waitForText('Sign in to open your cookbooks.');
+  });
+
   await step('no unexpected console errors', async () => {
     if (unexpected.length) throw new Error(unexpected.slice(0, 5).join('\n'));
   });

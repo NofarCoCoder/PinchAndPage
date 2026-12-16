@@ -1,19 +1,19 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { Text } from '@/components/ui/Text';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
-import { Colors, Typography, themedStyles } from '@/theme';
+import { Colors } from '@/theme';
 import { useBooks } from '@/features/books';
 import { useTranslation } from 'react-i18next';
 import { translateMessage } from '@/i18n';
 
+import { styles } from './BookPicker.styles';
 export interface BookPickerProps {
   selectedBookId: string | null;
   onSelect: (bookId: string) => void;
   error?: string;
 }
-
 
 /** Lets the person choose which cookbook the new recipe goes into. */
 export function BookPicker({ selectedBookId, onSelect, error }: BookPickerProps) {
@@ -78,32 +78,3 @@ export function BookPicker({ selectedBookId, onSelect, error }: BookPickerProps)
     </View>
   );
 }
-
-const styles = themedStyles((Colors) => ({
-  block: {
-    marginBottom: Typography.spacing.md,
-  },
-  label: {
-    color: Colors.ink,
-    fontWeight: '500',
-    marginBottom: Typography.spacing.xs,
-  },
-  loader: {
-    alignSelf: 'flex-start',
-  },
-  muted: {
-    color: Colors.muted,
-  },
-  createButton: {
-    alignSelf: 'flex-start',
-    marginTop: Typography.spacing.sm,
-  },
-  row: {
-    gap: Typography.spacing.sm,
-    paddingVertical: 2,
-  },
-  error: {
-    color: Colors.error,
-    marginTop: Typography.spacing.xs,
-  },
-}));
