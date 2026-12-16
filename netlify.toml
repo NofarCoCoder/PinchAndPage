@@ -1,0 +1,9 @@
+# How Netlify builds the website when it is linked to GitHub.
+# The two EXPO_PUBLIC_SUPABASE_* values come from the project's environment
+# variables on Netlify (the same ones as in .env, which is not in git).
+[build]
+  command = "npx expo export --platform web --output-dir dist"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
